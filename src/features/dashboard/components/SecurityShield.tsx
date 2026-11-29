@@ -2,7 +2,9 @@ import React, { lazy, Suspense, useEffect, useId, useRef, useState } from 'react
 import type { EmblemProps } from './SecurityEmblem3D';
 import { MODE_PALETTE } from './mode-palette';
 
-const SecurityEmblem3D = lazy(() => import('./SecurityEmblem3D')
+export const preloadSecurityEmblem = () => import('./SecurityEmblem3D');
+
+const SecurityEmblem3D = lazy(() => preloadSecurityEmblem()
   .then(module => ({ default: module.SecurityEmblem3D }))
   .catch(() => ({
     default: ({ fallback }: EmblemProps & { fallback: React.ReactNode }) => <>{fallback}</>,

@@ -24,6 +24,14 @@ import type{ArgusPanelConstructor}from'../core/panel';
    applyStableInstancesRender(C);
    applyV2050AlarmVisuals(C);
    applyMoreInfoHook(C);
+  (C.prototype as any)._preloadArgusDashboard = function () {
+    void import('./dashboard').then(module => {
+      if (!this.classList.contains('argus-perf-essential') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        return module.preloadSecurityEmblem();
+      }
+    }).catch(() => {});
+    void import('../features/profile/dialog').catch(() => {});
+  };
   (C.prototype as any)._prepareArgusDashboard = async function () {
     const { installDashboard } = await import('./dashboard');
     installDashboard(C, this);

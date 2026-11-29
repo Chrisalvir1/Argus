@@ -7776,7 +7776,7 @@ class ArgusPanel extends HTMLElement {
         </button>
 
         <!-- Dropdown Card -->
-        <div id="profile-dropdown" class="hero-profile-dropdown" style="display: none; position: absolute; top: calc(100% + 12px); right: 0; flex-direction: column; width: min(420px, calc(100vw - 24px)); min-width: 320px; z-index: 999999; padding: 20px 22px; border-radius: 20px; box-shadow: 0 20px 48px rgba(0,0,0,0.55); border: 1.5px solid rgba(255,255,255,0.18); max-height: calc(100vh - 100px); overflow-y: auto;">
+        <div id="profile-dropdown" hidden>
         <div style="display: flex; align-items: center; gap: 14px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px; margin-bottom: 12px; width: 100%;">
           ${prof.picture
             ? `<img src="${this._escapeHtml(prof.picture)}" alt="${this._escapeHtml(prof.name)}" style="width: 48px; height: 48px; border-radius: 50%; object-fit: cover; border: 2px solid rgba(255,255,255,0.25); box-shadow: 0 4px 12px rgba(0,0,0,0.3); flex-shrink: 0;" />`
@@ -8658,6 +8658,7 @@ class ArgusPanel extends HTMLElement {
     `;
     this.shadowRoot.appendChild(overlay);
     this._hideInitialCurtain();
+    this._preloadArgusDashboard?.();
 
     // Salir
     overlay.querySelector('#argus-exit-ha').addEventListener('click', () => {
