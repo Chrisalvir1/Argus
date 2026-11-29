@@ -2346,3 +2346,8 @@
 @media (max-width:380px) and (orientation:portrait) {
   .argus-profile-grid { grid-template-columns:1fr; }
 }
+
+@media (max-width: 760px) {
+  .argus-boot-logo { display: none; }
+  .argus-apple-progressbar { margin-top: 0; }
+}

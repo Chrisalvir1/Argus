@@ -17,10 +17,10 @@ const controllers = new WeakMap<HTMLElement, ProfileDialogController>();
 const STYLE_ID = 'argus-profile-dialog-react-styles';
 
 const STYLES = `
-.argus-profile-dialog-root{position:fixed;inset:0;z-index:2147483000;pointer-events:none}
+.argus-profile-dialog-root{position:fixed;inset:0;z-index:2147483000;pointer-events:none;margin:0;padding:0;border:0;background:transparent;width:auto;height:auto;overflow:visible}
 .argus-profile-dialog-layer{position:absolute;top:var(--profile-top,80px);right:var(--profile-right,16px);width:max-content;max-width:calc(100vw - 24px);pointer-events:none}
-#profile-dropdown.hero-profile-dropdown{position:relative!important;inset:auto!important;display:flex!important;flex-direction:column!important;box-sizing:border-box!important;width:min(320px,calc(100vw - 40px))!important;min-width:0!important;max-width:calc(100vw - 40px)!important;max-height:min(78vh,720px)!important;max-height:min(78dvh,720px)!important;overflow:auto!important;overscroll-behavior:contain!important;padding:16px!important;margin:0!important;border-radius:24px!important;background:rgba(13,20,34,.98)!important;border:1px solid rgba(255,255,255,.2)!important;box-shadow:0 16px 38px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.12)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;transform-origin:var(--profile-origin-x,100%) var(--profile-origin-y,0px)!important}
-#profile-dropdown.hero-profile-dropdown>div:first-of-type>div:first-child{box-sizing:border-box!important;padding-right:42px!important}
+#profile-dropdown.argus-profile-settings{position:relative!important;inset:auto!important;display:flex!important;flex-direction:column!important;box-sizing:border-box!important;width:min(320px,calc(100vw - 40px))!important;min-width:0!important;max-width:calc(100vw - 40px)!important;max-height:min(78vh,720px)!important;max-height:min(78dvh,720px)!important;overflow:auto!important;overscroll-behavior:contain!important;padding:16px!important;margin:0!important;border-radius:24px!important;background:rgba(13,20,34,.98)!important;border:1px solid rgba(255,255,255,.2)!important;box-shadow:0 16px 38px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.12)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;transform-origin:var(--profile-origin-x,100%) var(--profile-origin-y,0px)!important}
+#profile-dropdown.argus-profile-settings>div:first-of-type>div:first-child{box-sizing:border-box!important;padding-right:42px!important}
 #profile-dropdown .profile-card-tile{min-width:0!important;max-width:100%!important;border-radius:16px!important}
 #profile-dropdown select,#profile-dropdown .profile-btn,#profile-dropdown #btn-dropdown-switch-user{box-sizing:border-box!important;min-width:0!important;max-width:100%!important;border-radius:14px!important}
 #profile-dropdown select.glass-control{width:calc(100% - 8px)!important;margin-inline:4px!important}
@@ -50,7 +50,7 @@ const STYLES = `
  .argus-profile-dialog-layer{position:fixed;inset:0;display:grid;place-items:center;box-sizing:border-box;width:auto;max-width:none;padding:max(16px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));isolation:isolate}
  .argus-profile-dialog-layer.is-opening,.argus-profile-dialog-layer.is-open{pointer-events:auto}
  .argus-profile-dialog-layer::before{content:"";position:absolute;inset:0;z-index:-1;background:rgba(2,6,14,.65)}
- #profile-dropdown.hero-profile-dropdown{width:min(340px,100%)!important;max-width:100%!important;max-height:min(88vh,900px)!important;max-height:min(88dvh,900px)!important;padding:16px!important;border-radius:24px!important}
+ #profile-dropdown.argus-profile-settings{width:min(340px,100%)!important;max-width:100%!important;max-height:min(88vh,900px)!important;max-height:min(88dvh,900px)!important;padding:16px!important;border-radius:24px!important}
 }
 @media(prefers-reduced-motion:reduce){.argus-profile-dialog-layer #profile-dropdown{animation:none!important;transition:none!important}.argus-profile-dialog-layer.is-closed #profile-dropdown{transform:none!important}}
 `;
@@ -135,7 +135,7 @@ function DialogView({ html, phase, onClose, onClosed, top, right }: { html: stri
   React.useLayoutEffect(() => {
     const dialog = dialogRef.current;
     const shadow = dialog?.getRootNode() as ShadowRoot | undefined;
-    const trigger = shadow?.querySelector<HTMLElement>('.hero-profile-pill');
+    const trigger = shadow?.querySelector<HTMLElement>('.argus-card-profile-trigger, .hero-profile-pill[aria-expanded="true"]');
     if (!dialog || !trigger || phase === 'closed') return;
     const triggerRect = trigger.getBoundingClientRect();
     // The dialog's bounding rect includes its animated scale. Use its layout
@@ -165,7 +165,7 @@ function DialogView({ html, phase, onClose, onClosed, top, right }: { html: stri
     <div
       ref={dialogRef}
       id="profile-dropdown"
-      className="hero-profile-dropdown"
+      className="argus-profile-settings"
       role="dialog"
       aria-modal={mobile ? 'true' : undefined}
       aria-label="Ajustes del perfil"
@@ -199,6 +199,7 @@ export function mountProfileDialog(source: HTMLElement): ProfileDialogController
   const html = source.innerHTML;
   const host = document.createElement('div');
   host.className = 'argus-profile-dialog-root';
+  if (typeof host.showPopover === 'function') host.popover = 'manual';
   source.remove();
   shadow.appendChild(host);
   const root: Root = createRoot(host);
@@ -207,10 +208,11 @@ export function mountProfileDialog(source: HTMLElement): ProfileDialogController
   let disposed = false;
   let element: HTMLElement | null = null;
   let positionFrame = 0;
-  const trigger = container.querySelector('.hero-profile-pill') as HTMLElement | null;
+  const profilePill = container.querySelector<HTMLElement>('.hero-profile-pill');
+  const getTrigger = () => shadow.querySelector<HTMLElement>('.argus-card-profile-trigger') ?? profilePill;
 
   const position = () => {
-    const rect = trigger?.getBoundingClientRect();
+    const rect = getTrigger()?.getBoundingClientRect();
     return {
       top: rect ? Math.min(window.innerHeight - 24, rect.bottom + 12) : 80,
       right: rect ? Math.max(12, window.innerWidth - rect.right) : 16
@@ -220,6 +222,10 @@ export function mountProfileDialog(source: HTMLElement): ProfileDialogController
   const render = (next: Phase) => {
     if (disposed) return;
     phase = next;
+    if (host.popover === 'manual') {
+      if (phase === 'closed') host.hidePopover();
+      else if (!host.matches(':popover-open')) host.showPopover();
+    }
     const { top, right } = position();
     const view = <DialogView html={html} phase={phase} top={top} right={right} onClose={() => controller.close()} onClosed={finishClose} />;
     // The first mount must expose the preserved control IDs to the HA bridge.
@@ -227,7 +233,9 @@ export function mountProfileDialog(source: HTMLElement): ProfileDialogController
     if (!element) flushSync(() => root.render(view));
     else root.render(view);
     element = host.querySelector('#profile-dropdown');
-    trigger?.setAttribute('aria-expanded', String(phase === 'opening' || phase === 'open'));
+    const expanded = String(phase === 'opening' || phase === 'open');
+    profilePill?.setAttribute('aria-expanded', expanded);
+    getTrigger()?.setAttribute('aria-expanded', expanded);
   };
 
   const reposition = (event: Event) => {
@@ -240,6 +248,7 @@ export function mountProfileDialog(source: HTMLElement): ProfileDialogController
     if (phase !== 'closing') return;
     window.clearTimeout(timer);
     render('closed');
+    const trigger = getTrigger();
     const active = shadow.activeElement;
     if (!active || active === trigger || element?.contains(active)) trigger?.focus({ preventScroll: true });
   };
@@ -260,7 +269,7 @@ export function mountProfileDialog(source: HTMLElement): ProfileDialogController
       if (disposed || phase === 'closed' || phase === 'closing') return;
       window.clearTimeout(timer);
       window.cancelAnimationFrame(positionFrame); positionFrame = 0;
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { render('closed'); trigger?.focus({ preventScroll: true }); return; }
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { render('closed'); getTrigger()?.focus({ preventScroll: true }); return; }
       render('closing');
       timer = window.setTimeout(finishClose, 560);
     },
@@ -272,7 +281,7 @@ export function mountProfileDialog(source: HTMLElement): ProfileDialogController
       window.cancelAnimationFrame(positionFrame);
       window.removeEventListener('resize', reposition);
       window.removeEventListener('scroll', reposition, true);
-      trigger?.setAttribute('aria-expanded', 'false');
+      getTrigger()?.setAttribute('aria-expanded', 'false');
       root.unmount();
       host.remove();
     }

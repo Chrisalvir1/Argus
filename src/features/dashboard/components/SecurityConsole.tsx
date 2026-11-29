@@ -390,6 +390,14 @@ export function SecurityConsole({ panel, isFullscreen, onToggleFullscreen, onUnl
               <span className="argus-connection-label">{isOnline ? 'Argus en línea' : 'Argus desconectado'}</span>
             </div>
             <div className="console-hud-right">
+              {panel._currentProfile && panel.classList.contains('argus-compact') && !isFullscreen && (
+                <button type="button" className="ghost argus-card-profile-trigger" aria-label="Ajustes del perfil" aria-haspopup="dialog"
+                  onClick={() => (panel.shadowRoot as ShadowRoot)?.querySelector<HTMLElement>('.hero-profile-pill')?.click()}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                    <circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" />
+                  </svg>
+                </button>
+              )}
         {isFullscreen && (
           <button aria-label={t('fullscreen_title')} className="ghost entry-exit-fs" onClick={onToggleFullscreen} title={t('fullscreen_title') || 'Salir de pantalla completa'} style={{position:'fixed',top:'max(16px, env(safe-area-inset-top))',right:'max(16px, env(safe-area-inset-right))',zIndex:100000,padding:'10px 16px',fontSize:'20px',fontWeight:900,background:'rgba(0,0,0,.65)',backdropFilter:'blur(16px)',borderRadius:'14px',color:'white',border:'1px solid rgba(255,255,255,.25)',boxShadow:'0 8px 24px rgba(0,0,0,.5)',cursor:'pointer'}}>✕</button>
         )}
