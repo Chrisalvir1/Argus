@@ -7,6 +7,8 @@ import { crystalHalfSpan, createCrystalGeometry, updateCrystalGeometry } from '.
 
 
 export type EmblemProps = { state: string; label: string; variant?: string; pulse?: string; pulseKey?: string; onSelectZone?: (id: string) => void; zonesEnabled?: boolean; zones?: Array<{id:string; name:string; area?:string; number:number; open:boolean}> };
+export type WebGLFailure = 'initialization' | 'context-lost';
+
 const colors: Record<string, number> = {
   disarmed: MODE_PALETTE.disarmed.three,
   armed_home: MODE_PALETTE.home.three,
@@ -20,11 +22,11 @@ const colors: Record<string, number> = {
 };
 
 /** Locally rendered geometry: no network assets, external services or continuous HA polling. */
-export function SecurityEmblem3D(props: EmblemProps & { fallback: React.ReactNode }) {
+export function SecurityEmblem3D(props: EmblemProps & { fallback: (reason: WebGLFailure) => React.ReactNode }) {
   const container = useRef<HTMLDivElement>(null);
   const latest = useRef(props);
   latest.current = props;
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<WebGLFailure | null>(null);
   const wakeFrame = useRef<() => void>(() => {});
   useEffect(() => { wakeFrame.current(); }, [props.state, props.pulse, props.pulseKey, props.zones]);
   // One crystal per active zone, retaining the approved open-sector shape.
@@ -32,12 +34,12 @@ export function SecurityEmblem3D(props: EmblemProps & { fallback: React.ReactNod
   useEffect(() => {
     const el = container.current;
     if (!el) return;
-    setFailed(false);
+    setFailure(null);
     const device = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
     const qualityLimit = deviceQualityLimit({ cores: device.hardwareConcurrency, memoryGB: device.deviceMemory, saveData: device.connection?.saveData });
     let renderer: THREE.WebGLRenderer;
     try { renderer = new THREE.WebGLRenderer({ alpha: true, antialias: qualityLimit > .7, powerPreference: 'low-power' }); }
-    catch { setFailed(true); return; }
+    catch { setFailure('initialization'); return; }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.transmissionResolutionScale = 0.5;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -328,7 +330,7 @@ export function SecurityEmblem3D(props: EmblemProps & { fallback: React.ReactNod
       if (zone) latest.current.onSelectZone(zone.id);
     };
     interactionSurface.addEventListener('click', selectZone);
-    const contextLost = (event: Event) => { event.preventDefault(); lost = true; renderer.domElement.remove(); typography.remove(); setFailed(true); };
+    const contextLost = (event: Event) => { event.preventDefault(); lost = true; renderer.domElement.remove(); typography.remove(); setFailure('context-lost'); };
     interactionSurface.addEventListener('pointermove', move); interactionSurface.addEventListener('pointerdown', wake); interactionSurface.addEventListener('pointerleave', leave); renderer.domElement.addEventListener('webglcontextlost', contextLost);
     const labelCenter = new THREE.Vector3();
     const labelRight = new THREE.Vector3();
@@ -657,6 +659,6 @@ export function SecurityEmblem3D(props: EmblemProps & { fallback: React.ReactNod
     };
   }, [props.variant, zoneCount, props.zonesEnabled]);
   return <div className="console-emblem-3d" role="img" aria-label={[props.label, ...(props.zones || []).map(zone => `Zona ${zone.number}: ${zone.area?.trim() || 'Sin área'}`)].join('. ')} data-variant={props.variant || 'core'}>
-    {failed ? props.fallback : <div ref={container} className="console-emblem-canvas-host" aria-hidden="true" />}
+    {failure ? props.fallback(failure) : <div ref={container} className="console-emblem-canvas-host" aria-hidden="true" />}
   </div>;
 }
