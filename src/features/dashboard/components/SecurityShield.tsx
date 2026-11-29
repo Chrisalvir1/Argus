@@ -2,7 +2,11 @@ import React, { lazy, Suspense, useEffect, useId, useRef, useState } from 'react
 import type { EmblemProps } from './SecurityEmblem3D';
 import { MODE_PALETTE } from './mode-palette';
 
-const SecurityEmblem3D = lazy(() => import('./SecurityEmblem3D').then(module => ({ default: module.SecurityEmblem3D })).catch(() => ({ default: ({ fallback }: EmblemProps & { fallback: React.ReactNode }) => fallback })));
+const SecurityEmblem3D = lazy(() => import('./SecurityEmblem3D')
+  .then(module => ({ default: module.SecurityEmblem3D }))
+  .catch(() => ({
+    default: ({ fallback }: EmblemProps & { fallback: React.ReactNode }) => <>{fallback}</>,
+  })));
 
 /** Lightweight SVG renders the security state without a WebGL context. */
 function SecurityShieldFallback({ label, state, pulse, zones, zonesEnabled, onSelectZone, depth = false }: EmblemProps & { depth?: boolean }) {
