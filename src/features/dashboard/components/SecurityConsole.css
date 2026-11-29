@@ -583,3 +583,21 @@
 @keyframes argus-lite-rotation {
   to { transform: rotate(360deg); }
 }
+
+/* Keep the selected 3D effect on displays without a working WebGL context. */
+@media (prefers-reduced-motion: no-preference) {
+  .console-emblem-css-3d {
+    transform-origin: center;
+    animation: argus-css-3d-tilt 6s ease-in-out infinite alternate;
+  }
+
+  .console-emblem-css-3d:focus-within,
+  .console-emblem-css-3d:focus-within .argus-lite-rotor {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes argus-css-3d-tilt {
+  from { transform: perspective(480px) rotateX(17deg) rotateY(-22deg); }
+  to { transform: perspective(480px) rotateX(-11deg) rotateY(22deg); }
+}
