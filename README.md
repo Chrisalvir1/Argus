@@ -7,7 +7,7 @@ Home Assistant puede generar un paquete de diagnóstico de Argus con conteos de 
 
 **Sistema Integral de Seguridad Residencial Inteligente, Local y Profesional para Home Assistant**
 
-### Argus v3.8.0 · candidato
+### Argus v3.8.1
 
 Dashboard contextual, zonas opcionales, armado en espera, bypass temporal con reincorporación manual, diagnóstico y pruebas de sensores, voz general y accesibilidad.
 
@@ -26,6 +26,10 @@ Objetivo: Home Assistant Core 2026.11.3. El frontend compilado está incluido; N
 </div>
 
 ---
+
+## Cambios en v3.8.1
+
+La Central de Seguridad comparte el mismo centrado en Modo Lite y Efectos 3D, en escritorio, móvil y pantalla completa. Efectos 3D usa Three.js con WebGL disponible y conserva el giro y la perspectiva mediante CSS si falla el renderizador. [Notas de versión](docs/RELEASE_NOTES_3.8.1.md) · [Informe de auditoría](docs/AUDIT_SECURITY_EMBLEM_PR66.md).
 
 ## Cambios en v3.8.0
 
@@ -70,7 +74,7 @@ Incluye las correcciones del panel de v3.7.4 y añade márgenes de área segura 
 - Conteos completos y selector compacto operables; lista de sensores con desplazamiento interior y cierre que restaura el resumen.
 - Corrección compartida por Argus Card y Home Hub. El diseño, los colores y la animación del núcleo se conservan.
 
-[Notas de v3.7.4](docs/RELEASE_NOTES_3.7.4.md). Verificación en Chromium local con datos simulados; Safari/iPhone y Echo Show físicos pendientes.
+[Notas de v3.7.4](docs/RELEASE_NOTES_3.7.4.md). Verificación en Chromium local con datos simulados; Pendiente verificar en dispositivos físicos.
 
 ## Novedades de v3.7.3
 
@@ -97,7 +101,7 @@ Incluye las correcciones del panel de v3.7.4 y añade márgenes de área segura 
 - Mejorar el fallback SVG para zonas: etiquetas mayores, nombre completo accesible y selección por toque o teclado.
 - Mantener el fondo del contexto transparente para quitar el rectángulo azul ajeno al panel.
 
-La verificación automatizada cubre TypeScript, build y 69 pruebas frontend. La revisión visual en iPhone y Echo Show aún debe confirmarse al actualizar.
+La verificación automatizada cubre TypeScript, build y 69 pruebas frontend. La revisión visual en dispositivos físicos aún debe confirmarse al actualizar.
 
 ## Novedades de v3.0.4
 

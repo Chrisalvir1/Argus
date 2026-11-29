@@ -1,3 +1,10 @@
+## [3.8.1] - 2026-11-29
+
+- Centra el núcleo de la Central de Seguridad en escritorio y móvil, en vertical, horizontal y pantalla completa.
+- Conserva la lente original de Three.js con WebGL y mantiene el giro y la perspectiva con CSS cuando el renderizador falla.
+- Mantiene la animación con el foco táctil y respeta la preferencia de movimiento reducido.
+- [Notas de versión](docs/RELEASE_NOTES_3.8.1.md) · [Auditoría](docs/AUDIT_SECURITY_EMBLEM_PR66.md)
+
 ## [3.8.0] - 2026-11-27
 
 - Añade confirmación por grupos de sensores, acciones de Companion App y PIN de override para armado en espera.
@@ -85,7 +92,7 @@
 
 - Distribución acotada para fullscreen horizontal de poca altura: cabecera, controles/núcleo y sensores desplazables.
 - Evitar que los detalles de zonas desplacen las áreas principales fuera del viewport.
-- Validación visual en Echo Show físico pendiente.
+- Validación visual en dispositivos físicos pendiente.
 
 ## [3.7.0] - 2026-11-06
 
@@ -104,7 +111,7 @@ Ajustes responsive, configuración directa TTS y organización de selectores. V�
 - Reorganizar hogar/estado/salida en móviles estrechos para evitar solapamientos y mantener nombres legibles.
 - Mejorar las zonas SVG con etiquetas mayores, nombres accesibles y selección táctil/teclado.
 - Quitar el fondo rectangular del panel contextual.
-- TypeScript, build y 69 pruebas frontend pasan. Verificación visual física pendiente en iPhone y Echo Show.
+- TypeScript, build y 69 pruebas frontend pasan. Verificación visual pendiente en dispositivos físicos.
 
 ## [3.0.4] - 2026-11-06
 
