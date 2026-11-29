@@ -624,7 +624,7 @@
 }
 @container argus-fullscreen (min-width: 1000px) and (min-height: 480px) {
   :host .entry.entry.ios-fullscreen .entry-content.security-console.security-console {
-    grid-template-columns: minmax(0, 1fr) minmax(240px, 1.65fr) minmax(0, 1.14fr) !important;
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 1.65fr) minmax(0, 1fr) !important;
   }
   :host .entry.entry.ios-fullscreen .security-console.security-console .console-emblem-viewport {
     width: min(100%, 38cqw, 440px) !important;
@@ -669,7 +669,7 @@
 
 @container argus-console (min-width: 1000px) {
   :host .entry.entry:not(.ios-fullscreen) .entry-content.security-console.security-console {
-    grid-template-columns: minmax(0, 1fr) minmax(240px, 1.65fr) minmax(0, 1.14fr) !important;
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 1.65fr) minmax(0, 1fr) !important;
   }
   :host .entry.entry:not(.ios-fullscreen) .security-console.security-console .console-emblem-viewport {
     width: min(100%, 38cqw, 440px) !important;
@@ -681,9 +681,6 @@
     :host .entry.entry:not(.ios-fullscreen) {
       aspect-ratio: auto !important;
       height: clamp(520px, 42cqw, 640px) !important;
-    }
-    :host .entry.entry:not(.ios-fullscreen) .security-console.security-console .entry-icon {
-      padding-bottom: 48px !important;
     }
   }
 }
@@ -1468,28 +1465,10 @@
   padding: 0 !important;
 }
 
-
-/* Lite has no badge or canvas offset. Center its artwork in the actual grid cell. */
-:host(.argus-perf-essential) .entry.entry .security-console.security-console .entry-icon {
-  padding: 0 !important;
-}
-
-@container argus-console (min-width: 1000px) {
-  :host(.argus-perf-essential) .entry.entry:not(.ios-fullscreen) .entry-content.security-console.security-console {
-    grid-template-columns: minmax(0, 1fr) minmax(240px, 1.65fr) minmax(0, 1fr) !important;
-  }
-}
-
-@container argus-fullscreen (min-width: 1000px) and (min-height: 480px) {
-  :host(.argus-perf-essential) .entry.entry.ios-fullscreen .entry-content.security-console.security-console {
-    grid-template-columns: minmax(0, 1fr) minmax(240px, 1.65fr) minmax(0, 1fr) !important;
-  }
-}
-
 /* On phones in landscape, keep the modes and status on either side of the core. */
 @media (orientation: landscape) and (max-height: 600px) {
   @container argus-console (680px <= width < 900px) {
-    :host(.argus-perf-essential) .entry.entry:not(.ios-fullscreen) .entry-content.security-console.security-console {
+    :host .entry.entry:not(.ios-fullscreen) .entry-content.security-console.security-console {
       grid-template-areas: "header header header" "controls emblem sensors" !important;
       grid-template-columns: minmax(0, 1fr) minmax(0, 28%) minmax(0, 1fr) !important;
       grid-template-rows: auto auto !important;
@@ -1497,7 +1476,7 @@
   }
 
   @container argus-fullscreen (width >= 520px) {
-    :host(.argus-perf-essential) .entry.entry.ios-fullscreen .entry-content.security-console.security-console {
+    :host .entry.entry.ios-fullscreen .entry-content.security-console.security-console {
       grid-template-areas: "header header header" "controls emblem sensors" !important;
       grid-template-columns: minmax(0, 1fr) minmax(0, 28%) minmax(0, 1fr) !important;
       grid-template-rows: auto minmax(0, 1fr) !important;
