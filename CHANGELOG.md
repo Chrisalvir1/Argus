@@ -1,3 +1,10 @@
+## [3.8.1] - 2026-11-29
+
+- Centra el núcleo de la Central de Seguridad en escritorio y móvil, en vertical, horizontal y pantalla completa.
+- Conserva la lente original de Three.js con WebGL y mantiene el giro y la perspectiva con CSS cuando el renderizador falla.
+- Mantiene la animación con el foco táctil y respeta la preferencia de movimiento reducido.
+- [Notas de versión](docs/RELEASE_NOTES_3.8.1.md) · [Auditoría](docs/AUDIT_SECURITY_EMBLEM_PR66.md)
+
 ## [3.8.0] - 2026-11-27
 
 - Añade confirmación por grupos de sensores, acciones de Companion App y PIN de override para armado en espera.

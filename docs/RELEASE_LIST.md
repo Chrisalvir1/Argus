@@ -1,6 +1,10 @@
 # Versiones recientes
 
-[Candidato v3.7.12](RELEASE_NOTES_3.7.12.md) · Mantenimiento, seguridad de PIN y carga diferida de WebGL.
+[v3.8.1](RELEASE_NOTES_3.8.1.md) · Centrado de la Central de Seguridad y respaldo 3D animado con CSS.
+
+[v3.8.0](RELEASE_NOTES_3.8.0.md) · Automatización y seguridad.
+
+[v3.7.12](RELEASE_NOTES_3.7.12.md) · Mantenimiento, seguridad de PIN y carga diferida de WebGL.
 
 [v3.7.11](RELEASE_NOTES_3.7.11.md) · Modernización de dependencias, compilación más liviana y validación de Core en ARM64. [Etiquetas](DEPENDENCY_TAGS.md)
 

@@ -2,6 +2,8 @@
 
 **Base** · Argus v3.8.0, commit `21fdfe5`
 **Rama** · `codex/fix-lite-console-centering`
+**Versión** · v3.8.1
+
 **Entrega** · [PR #66](https://github.com/Chrisalvir1/Argus/pull/66)
 
 ## Cambios
@@ -25,6 +27,6 @@ La implementación del núcleo Three.js coincide con v3.8.0. Con WebGL disponibl
 
 ## Prueba física y reversión
 
-Queda pendiente probar el giro y la selección táctil de zonas en el Echo Show con LineageOS y FreeKiosk, y revisar la tarjeta en el iPhone físico. La alternativa CSS reproduce el giro, la inclinación y la profundidad del núcleo con una representación más ligera.
+Queda pendiente probar el giro y la selección táctil en dispositivos físicos con WebView, y revisar la tarjeta en un iPhone físico. La alternativa CSS reproduce el giro, la inclinación y la profundidad del núcleo con una representación más ligera.
 
 La rama de [respaldo](https://github.com/Chrisalvir1/Argus/tree/codex/backup-lite-layout-3.8.0) apunta a la base publicada. Para revertir una instalación de prueba, reinstala [v3.8.0](https://github.com/Chrisalvir1/Argus/releases/tag/v3.8.0), reinicia Home Assistant y recarga el cliente.
