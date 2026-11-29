@@ -591,8 +591,8 @@
     animation: argus-css-3d-tilt 6s ease-in-out infinite alternate;
   }
 
-  .console-emblem-css-3d:focus-within,
-  .console-emblem-css-3d:focus-within .argus-lite-rotor {
+  .console-emblem-css-3d:has(:focus-visible),
+  .console-emblem-css-3d:has(:focus-visible) .argus-lite-rotor {
     animation-play-state: paused;
   }
 }
