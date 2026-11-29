@@ -2,7 +2,9 @@ import React, { lazy, Suspense, useEffect, useId, useRef, useState } from 'react
 import type { EmblemProps } from './SecurityEmblem3D';
 import { MODE_PALETTE } from './mode-palette';
 
-const SecurityEmblem3D = lazy(() => import('./SecurityEmblem3D')
+export const preloadSecurityEmblem = () => import('./SecurityEmblem3D');
+
+const SecurityEmblem3D = lazy(() => preloadSecurityEmblem()
   .then(module => ({ default: module.SecurityEmblem3D }))
   .catch(() => ({
     default: ({ fallback }: EmblemProps & { fallback: React.ReactNode }) => <>{fallback}</>,
@@ -53,7 +55,7 @@ function SecurityShieldFallback({ label, state, pulse, zones, zonesEnabled, onSe
 
 export function SecurityShield(props: EmblemProps) {
   const anchor = useRef<HTMLSpanElement>(null);
-  const [lightweight, setLightweight] = useState(true);
+  const [lightweight, setLightweight] = useState<boolean | null>(null);
   useEffect(() => {
     const host = (anchor.current?.getRootNode() as ShadowRoot)?.host;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -70,6 +72,6 @@ export function SecurityShield(props: EmblemProps) {
   const fallback = <SecurityShieldFallback {...props} />;
   const animatedFallback = <SecurityShieldFallback {...props} depth />;
   return <span ref={anchor} style={{display: 'contents'}}>
-    {lightweight ? fallback : <Suspense fallback={animatedFallback}><SecurityEmblem3D {...props} fallback={animatedFallback} /></Suspense>}
+    {lightweight === null ? null : lightweight ? fallback : <Suspense fallback={null}><SecurityEmblem3D {...props} fallback={animatedFallback} /></Suspense>}
   </span>;
 }

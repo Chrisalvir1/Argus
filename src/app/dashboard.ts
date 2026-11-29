@@ -1,3 +1,4 @@
+export { preloadSecurityEmblem } from '../features/dashboard/components/SecurityShield';
 import { applyReactDashboardLayout, removeLegacyEditor } from '../features/dashboard';
 import { applyReactSecurityConsole } from '../features/dashboard/components';
 

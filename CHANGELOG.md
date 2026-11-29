@@ -1,3 +1,10 @@
+## [3.8.2] - 2026-11-29
+
+- Prepara los recursos de la interfaz y, cuando corresponde, Three.js mientras se muestra el selector de perfiles.
+- Restablece el acceso a los ajustes en móvil y elimina las reglas antiguas de posicionamiento del menú.
+- Simplifica el arranque móvil y evita mostrar un núcleo provisional mientras carga el renderizador.
+- [Notas de versión y validación](docs/RELEASE_NOTES_3.8.2.md)
+
 ## [3.8.1] - 2026-11-29
 
 - Centra el núcleo de la Central de Seguridad en escritorio y móvil, en vertical, horizontal y pantalla completa.

@@ -1580,7 +1580,7 @@ class ArgusPanel extends HTMLElement {
       const c = this.shadowRoot?.getElementById('argus-initial-curtain');
       if (c && !c.classList.contains('curtain-hidden')) {
         if (hass.connected === false) {
-          this._setBootProgress(15, this._t('connection_lost') || 'Sin conexión con Home Assistant', true);
+          this._setBootProgress(15, this._t('connection_lost') || 'Sin conexión con Home Assistant');
         } else {
           this._setBootProgress(35);
           this._ensureInitialized();
@@ -2353,7 +2353,7 @@ class ArgusPanel extends HTMLElement {
       const c = this.shadowRoot?.getElementById('argus-initial-curtain');
       if (c && !c.classList.contains('curtain-hidden')) {
         if (status === 'disconnected') {
-          this._setBootProgress(15, this._t('connection_lost') || 'Sin conexión con Home Assistant', true);
+          this._setBootProgress(15, this._t('connection_lost') || 'Sin conexión con Home Assistant');
         } else if (status === 'connected') {
           this._setBootProgress(35);
           this._ensureInitialized();
@@ -2517,36 +2517,15 @@ class ArgusPanel extends HTMLElement {
     }, 1000);
   }
 
-  _setBootProgress(percent: number, statusText?: string, isError = false) {
+  _setBootProgress(percent: number, statusText?: string) {
     const curtain = this.shadowRoot?.getElementById('argus-initial-curtain');
     if (!curtain || curtain.classList.contains('curtain-hidden')) return;
-    const fill = this.shadowRoot?.getElementById('argus-boot-fill') as HTMLElement | null;
-    if (fill) {
-      fill.style.width = `${Math.min(100, Math.max(0, percent))}%`;
-      if (isError) {
-        fill.style.backgroundColor = '#f87171';
-        fill.style.boxShadow = '0 0 8px rgba(248, 113, 113, 0.7)';
-      } else {
-        fill.style.backgroundColor = '#ffffff';
-        fill.style.boxShadow = '0 0 8px rgba(255, 255, 255, 0.75)';
-      }
-    }
-    const status = this.shadowRoot?.getElementById('argus-boot-status') as HTMLElement | null;
+    const fill = this.shadowRoot.getElementById('argus-boot-fill') as HTMLElement | null;
+    if (fill) fill.style.width = `${Math.min(100, Math.max(0, percent))}%`;
+    const status = this.shadowRoot.getElementById('argus-boot-status') as HTMLElement | null;
     if (status) {
-      if (statusText) {
-        status.style.display = 'flex';
-        status.className = `argus-boot-status ${isError ? 'status-error' : ''}`;
-        const retryLabel = this._t('retry') || 'Refrescar';
-        status.innerHTML = isError
-          ? `<span>${this._escapeHtml(statusText)}</span> <button type="button" class="argus-boot-reload-btn" id="argus-boot-reload-btn">${this._escapeHtml(retryLabel)}</button>`
-          : `<span>${this._escapeHtml(statusText)}</span>`;
-        status.querySelector('#argus-boot-reload-btn')?.addEventListener('click', () => {
-          window.location.reload();
-        });
-      } else {
-        status.style.display = 'none';
-        status.innerHTML = '';
-      }
+      status.style.display = statusText ? 'flex' : 'none';
+      status.textContent = statusText || '';
     }
   }
 
@@ -2573,7 +2552,7 @@ class ArgusPanel extends HTMLElement {
     if (!this.isConnected || !this._hass || this._dashboard || this._initPromise) return;
 
     if (this._hass.connected === false) {
-      this._setBootProgress(15, this._t('connection_lost') || 'Sin conexión con Home Assistant', true);
+      this._setBootProgress(15, this._t('connection_lost') || 'Sin conexión con Home Assistant');
       return;
     }
 
@@ -2582,8 +2561,8 @@ class ArgusPanel extends HTMLElement {
       .catch(err => {
         console.error('Argus initialization failed:', err);
         if (this.isConnected) {
-          this._setBootProgress(15, (this._t('connection_lost') || 'Sin conexión con Home Assistant') + ': ' + (err.message || ''), true);
           setTimeout(() => {
+            if (!this.isConnected || this._dashboard || this._initPromise) return;
             this._completeBootAndReveal();
             this._renderInitializationError(err);
           }, 1800);
@@ -7797,7 +7776,7 @@ class ArgusPanel extends HTMLElement {
         </button>
 
         <!-- Dropdown Card -->
-        <div id="profile-dropdown" class="hero-profile-dropdown" style="display: none; position: absolute; top: calc(100% + 12px); right: 0; flex-direction: column; width: min(420px, calc(100vw - 24px)); min-width: 320px; z-index: 999999; padding: 20px 22px; border-radius: 20px; box-shadow: 0 20px 48px rgba(0,0,0,0.55); border: 1.5px solid rgba(255,255,255,0.18); max-height: calc(100vh - 100px); overflow-y: auto;">
+        <div id="profile-dropdown" hidden>
         <div style="display: flex; align-items: center; gap: 14px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px; margin-bottom: 12px; width: 100%;">
           ${prof.picture
             ? `<img src="${this._escapeHtml(prof.picture)}" alt="${this._escapeHtml(prof.name)}" style="width: 48px; height: 48px; border-radius: 50%; object-fit: cover; border: 2px solid rgba(255,255,255,0.25); box-shadow: 0 4px 12px rgba(0,0,0,0.3); flex-shrink: 0;" />`
@@ -7971,7 +7950,7 @@ class ArgusPanel extends HTMLElement {
       // Close dropdown when clicking outside
       const _closeOnClickOutside = (e) => {
         const path = e.composedPath ? e.composedPath() : [e.target];
-        const insideContainer = path.some(el => el === container || (el.closest && el.closest?.('#profile-dropdown')));
+        const insideContainer = path.some(el => el === container || (el.closest && el.closest?.('#profile-dropdown,.argus-card-profile-trigger')));
         if (!profileDialog.isOpen()) {
           document.removeEventListener('click', _closeOnClickOutside, true);
         } else if (!insideContainer) {
@@ -8679,6 +8658,7 @@ class ArgusPanel extends HTMLElement {
     `;
     this.shadowRoot.appendChild(overlay);
     this._hideInitialCurtain();
+    this._preloadArgusDashboard?.();
 
     // Salir
     overlay.querySelector('#argus-exit-ha').addEventListener('click', () => {

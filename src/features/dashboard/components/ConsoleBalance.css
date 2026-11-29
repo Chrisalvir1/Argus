@@ -1484,3 +1484,12 @@
     }
   }
 }
+
+:host .security-console .console-hud .argus-card-profile-trigger {
+  display: inline-grid;
+  place-items: center;
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0;
+  color: inherit;
+}
