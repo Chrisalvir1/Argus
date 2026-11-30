@@ -979,7 +979,12 @@ const TEXTS = {
 
 const _tmpl = document.createElement('template');
 _tmpl.innerHTML = `
+<style id="argus-style-gate">
+  :host > :not(#argus-style-status) { display: none !important; }
+  #argus-style-status { padding: 20px; font: 14px system-ui; }
+</style>
 <link rel="stylesheet" href="${panelStyles}">
+<div id="argus-style-status" role="status"></div>
 
 <div id="argus-initial-curtain">
   <div class="argus-boot-container">
@@ -1355,7 +1360,23 @@ class ArgusPanel extends HTMLElement {
     this._sosOffsetX = 0;
     this._sosConfirmed = false;
 
-    this.attachShadow({ mode: 'open' }).appendChild(_tmpl.content.cloneNode(true));
+    const content = _tmpl.content.cloneNode(true) as DocumentFragment;
+    const stylesheet = content.querySelector('link')!;
+    const styleGate = content.querySelector('#argus-style-gate')!;
+    const styleStatus = content.querySelector('#argus-style-status')!;
+    stylesheet.addEventListener('load', () => {
+      styleStatus.remove();
+      styleGate.remove();
+      this._ensureInitialized();
+    }, { once: true });
+    stylesheet.addEventListener('error', () => {
+      const retry = document.createElement('button');
+      retry.textContent = this._t('retry_action');
+      retry.addEventListener('click', () => window.location.reload());
+      styleStatus.textContent = this._t('initialization_error_desc') + ' ';
+      styleStatus.append(retry);
+    }, { once: true });
+    this.attachShadow({ mode: 'open' }).appendChild(content);
     this._wsId = 1; this._socket = null; this._dashboard = null;
     this._ui = null; this._available = []; this._mode = 'home'; this._modeView = 'mode'; this._modeEntryId = null;
     this._zonesEnabled = false; this._zonesLoaded = false; this._zonesLoading = false; this._zoneList = [] as any[];
@@ -2549,7 +2570,7 @@ class ArgusPanel extends HTMLElement {
   _ensureInitialized() {
     // Lovelace can attach the element before assigning hass.  Waiting for the
     // authenticated hass object avoids a permanent blank panel after a reload.
-    if (!this.isConnected || !this._hass || this._dashboard || this._initPromise) return;
+    if (!this.isConnected || !this._hass || this._dashboard || this._initPromise || this.shadowRoot.getElementById('argus-style-gate')) return;
 
     if (this._hass.connected === false) {
       this._setBootProgress(15, this._t('connection_lost') || 'Sin conexión con Home Assistant');
