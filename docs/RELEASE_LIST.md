@@ -1,5 +1,7 @@
 # Versiones recientes
 
+[v3.8.3](RELEASE_NOTES_3.8.3.md) · Carga de estilos y distribución del resumen de seguridad.
+
 [v3.8.2](RELEASE_NOTES_3.8.2.md) · Arranque en segundo plano, ajustes de perfil en móvil y carga estable del núcleo.
 
 [v3.8.1](RELEASE_NOTES_3.8.1.md) · Centrado de la Central de Seguridad y respaldo 3D animado con CSS.

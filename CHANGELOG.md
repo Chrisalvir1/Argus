@@ -1,3 +1,9 @@
+## [3.8.3] - 2026-11-29
+
+- Evita que aparezcan formularios sin estilo al abrir Argus y ofrece reintentar si falla la carga de la hoja de estilos.
+- Restablece la distribución vertical del resumen de seguridad para que el estado, los contadores y «Verificar zonas» ocupen todo el ancho disponible.
+- [Notas de versión y validación](docs/RELEASE_NOTES_3.8.3.md)
+
 ## [3.8.2] - 2026-11-29
 
 - Prepara los recursos de la interfaz y, cuando corresponde, Three.js mientras se muestra el selector de perfiles.
