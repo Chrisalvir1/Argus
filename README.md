@@ -7,7 +7,7 @@ Home Assistant puede generar un paquete de diagnóstico de Argus con conteos de 
 
 **Sistema Integral de Seguridad Residencial Inteligente, Local y Profesional para Home Assistant**
 
-### Argus v3.8.2
+### Argus v3.8.3
 
 Dashboard contextual, zonas opcionales, armado en espera, bypass temporal con reincorporación manual, diagnóstico y pruebas de sensores, voz general y accesibilidad.
 
@@ -26,6 +26,10 @@ Objetivo: Home Assistant Core 2026.11.3. El frontend compilado está incluido; N
 </div>
 
 ---
+
+## Cambios en v3.8.3
+
+El panel espera a que carguen sus estilos antes de mostrar los formularios. En la Central de Seguridad, el estado, los contadores y la verificación de zonas usan todo el ancho de su columna. [Notas de versión y validación](docs/RELEASE_NOTES_3.8.3.md).
 
 ## Cambios en v3.8.2
 

@@ -934,6 +934,13 @@
   }
 }
 
+/* Keep the summary in one vertical stack in the right-hand console cell. */
+:host .entry.entry .security-console[data-context-view="summary"] > .security-context {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch;
+}
+
 /* Context details share one track, even when a sensor reports long values. */
 :host .security-context {
   grid-template-columns: minmax(0, 1fr);
