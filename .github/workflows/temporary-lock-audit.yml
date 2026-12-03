@@ -33,3 +33,16 @@ jobs:
           echo ARGUS_UNUSED_END
           npm exec --yes --package=pnpm@12.26.0 -- pnpm test
           npm exec --yes --package=pnpm@12.26.0 -- pnpm build
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version-file: .python-version
+      - name: Audit Python unused imports and undefined names
+        run: |
+          set -euo pipefail
+          python -m pip install ruff==0.17.6
+          echo ARGUS_PYTHON_AUDIT_BEGIN
+          python -m ruff check custom_components/argus scripts tests tests_core --select F401,F841,F821,F811 --output-format concise || true
+          echo ARGUS_PYTHON_AUDIT_END
+          echo ARGUS_PYTHON_DIFF_BEGIN
+          python -m ruff check custom_components/argus scripts --select F401,F841 --diff || true
+          echo ARGUS_PYTHON_DIFF_END
