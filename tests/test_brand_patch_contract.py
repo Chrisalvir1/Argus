@@ -26,6 +26,12 @@ class TestBrandPatchContract(unittest.TestCase):
     def test_bootstrap_imports_brand_patch(self):
         self.assertIn("import './argus-brand-patch.js'", BOOTSTRAP)
 
+    def test_document_observer_and_visible_only_fallback(self):
+        self.assertIn("observeRoot(document)", PATCH)
+        self.assertIn("if (!document.hidden) fixAll();", PATCH)
+        self.assertIn("visibilitychange", PATCH)
+        self.assertNotIn("setInterval(fixAll, 500)", PATCH)
+
     def test_all_brand_assets_present(self):
         for sub in ("brand", "www/brand"):
             target_dir = COMPONENT / sub
