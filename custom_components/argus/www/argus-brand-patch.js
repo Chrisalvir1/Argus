@@ -6,7 +6,7 @@
  * Multi-layer approach:
  * 1. Element.prototype.attachShadow monkey-patch: auto-attaches MutationObserver to EVERY shadow root.
  * 2. Deep recursive shadow DOM tree walker: discovers all open shadow roots and patches <img> tags.
- * 3. Continuous background polling (every 500ms): ensures dynamic search/filtering/routing in HACS table is always patched.
+ * 3. Observe document mutations; use a visible-only fallback scan every five seconds.
  * 4. HTMLImageElement.prototype.src & Element.prototype.setAttribute / setAttributeNS interception.
  * 5. Global capturing error listener on <img> elements.
  * 6. window.fetch & XMLHttpRequest interception.
@@ -214,10 +214,12 @@
     }
   }, true);
 
-  // ── 7. Continuous Permanent Background Poller ─────────────────────────────
-  // Runs every 500ms permanently — zero CPU impact (<0.1ms), guarantees dynamic
-  // HACS search, filter, and tab switching always replaces the icon.
-  setInterval(fixAll, 500);
+  // Observe light DOM too; retain a slower recovery scan only when visible.
+  observeRoot(document);
+  setInterval(function() { if (!document.hidden) fixAll(); }, 5000);
+  document.addEventListener('visibilitychange', function() {
+    if (!document.hidden) fixAll();
+  });
 
   // Initial triggers
   if (document.readyState === 'loading') {
