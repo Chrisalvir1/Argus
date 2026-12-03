@@ -20,6 +20,14 @@ class TestPanelResourceSyncContract(unittest.TestCase):
         self.assertIn("async_delete_item(duplicate[\"id\"])", source)
         self.assertIn('f"/api/{DOMAIN}_static/{filename}?v={VERSION}"', source)
 
+    def test_bootstrap_propagates_revision_to_bundle(self):
+        source = (ROOT / "custom_components/argus/www/argus-bootstrap.js").read_text(encoding="utf-8")
+        self.assertIn("new URL(import.meta.url).searchParams.get('rev')", source)
+        self.assertIn("url.searchParams.set('rev', rev)", source)
+        self.assertIn("await import(url.href)", source)
+        panel = (ROOT / "custom_components/argus/panel.py").read_text(encoding="utf-8")
+        self.assertIn('"card_url": f"/api/{DOMAIN}_static/argus-bootstrap.js?v={VERSION}&rev={revision}"', panel)
+
 
 if __name__ == "__main__":
     unittest.main()

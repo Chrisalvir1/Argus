@@ -24,7 +24,7 @@ def _frontend_revision() -> str:
     """Invalidate the entry module whenever the bootstrap or bundle changes."""
     www = Path(__file__).parent / "www"
     digest = sha256()
-    for filename in ("argus-bootstrap.js", "react-dist/argus-frontend.js"):
+    for filename in ("argus-bootstrap.js", "argus-brand-patch.js", "react-dist/argus-frontend.js"):
         digest.update((www / filename).read_bytes())
     return digest.hexdigest()[:16]
 
@@ -64,7 +64,7 @@ async def async_register_panel(hass: HomeAssistant) -> None:
                 require_admin=False,
                 config={
                     "domain": DOMAIN,
-                    "card_url": f"/api/{DOMAIN}_static/argus-card.js?v={VERSION}",
+                    "card_url": f"/api/{DOMAIN}_static/argus-bootstrap.js?v={VERSION}&rev={revision}",
                 },
             )
             data[_PANEL_REGISTERED_KEY] = True

@@ -1,100 +1,29 @@
-import os
-import sys
-import subprocess
+"""Read-only release preflight; publishing is handled by GitHub Actions."""
+from pathlib import Path
+import json
 import re
+import subprocess
 
-def update_file(path, old_text, new_text):
-    with open(path, 'r', encoding='utf-8') as f:
-        content = f.read()
-    new_content = content.replace(old_text, new_text)
-    with open(path, 'w', encoding='utf-8') as f:
-        f.write(new_content)
+ROOT = Path(__file__).resolve().parents[1]
 
-def main():
-    print("🚀 Argus Auto-Publisher 🚀")
-    current_version = "0.9.65" # We will read this dynamically
-    
-    # Read current version from manifest.json
-    import json
-    with open('custom_components/argus/manifest.json', 'r') as f:
-        manifest = json.load(f)
-        current_version = manifest.get('version', '0.0.0')
 
-    print(f"Versión actual: {current_version}")
-    new_version = input(f"Ingresa la nueva versión (ej. 0.9.66): ").strip()
-    
-    if not new_version:
-        print("Operación cancelada.")
-        return
+def main() -> None:
+    manifest = json.loads((ROOT / "custom_components/argus/manifest.json").read_text())
+    package = json.loads((ROOT / "package.json").read_text())
+    version = manifest["version"]
+    const = (ROOT / "custom_components/argus/const.py").read_text()
+    match = re.search(r'^VERSION = "([^"]+)"$', const, re.M)
+    if package["version"] != version or not match or match.group(1) != version:
+        raise SystemExit("Version mismatch: manifest, package.json and const.py")
+    if not (ROOT / "docs" / f"RELEASE_NOTES_{version}.md").is_file():
+        raise SystemExit("Missing release notes")
+    if f"## [{version}]" not in (ROOT / "CHANGELOG.md").read_text():
+        raise SystemExit("Missing changelog entry")
+    status = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, check=True, capture_output=True, text=True)
+    if status.stdout.strip():
+        raise SystemExit("Working tree is not clean; review changes before release")
+    print(f"Version {version}: preflight passed. Run CI before creating a release tag manually.")
 
-    title = input("Título de la versión (ej. Fix de sensores): ").strip()
-    print("Ingresa las notas de la versión (escribe 'FIN' en una nueva línea para terminar):")
-    notes = []
-    while True:
-        line = input()
-        if line.strip().upper() == 'FIN':
-            break
-        notes.append(line)
-    
-    notes_text = "\n".join(notes)
-    
-    print("\nActualizando archivos...")
-    
-    # Update manifest
-    with open('custom_components/argus/manifest.json', 'r', encoding='utf-8') as f:
-        m_content = f.read()
-    m_content = re.sub(r'"version": ".*?"', f'"version": "{new_version}"', m_content)
-    with open('custom_components/argus/manifest.json', 'w', encoding='utf-8') as f:
-        f.write(m_content)
-
-    # Update const.py
-    with open('custom_components/argus/const.py', 'r', encoding='utf-8') as f:
-        c_content = f.read()
-    c_content = re.sub(r'VERSION = ".*?"', f'VERSION = "{new_version}"', c_content)
-    with open('custom_components/argus/const.py', 'w', encoding='utf-8') as f:
-        f.write(c_content)
-
-    # Update README.md
-    with open('README.md', 'r', encoding='utf-8') as f:
-        r_content = f.read()
-        
-    # Replace badge
-    r_content = re.sub(
-        r'Versi%C3%B3n-.*?-blue\.svg', 
-        f'Versi%C3%B3n-{new_version}-blue.svg', 
-        r_content
-    )
-    
-    # Replace Novedades section
-    # Find the section between ## ✨ Novedades y Correcciones Críticas (...) and the next ---
-    section_pattern = re.compile(
-        r'(## ✨ Novedades y Correcciones Críticas \(v.*?\)\n\n).*?(?=\n---)', 
-        re.DOTALL
-    )
-    
-    new_section = f"## ✨ Novedades y Correcciones Críticas (v{new_version})\n\n{notes_text}"
-    r_content = section_pattern.sub(new_section, r_content)
-    
-    with open('README.md', 'w', encoding='utf-8') as f:
-        f.write(r_content)
-
-    print("Archivos actualizados. Subiendo a GitHub...")
-    
-    commands = [
-        f'git add .',
-        f'git commit -m "v{new_version}: {title}"',
-        f'git push origin main',
-        f'git tag v{new_version}',
-        f'git push origin v{new_version}'
-    ]
-    
-    for cmd in commands:
-        subprocess.run(cmd, shell=True)
-        
-    print("Creando Release en GitHub...")
-    subprocess.run(['gh', 'release', 'create', f'v{new_version}', '-t', f'v{new_version} — {title}', '-n', notes_text])
-    
-    print("\n✅ ¡Publicación completada con éxito!")
 
 if __name__ == "__main__":
     main()
