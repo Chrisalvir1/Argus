@@ -1,3 +1,10 @@
+## [3.8.4] - 2026-12-03
+
+- Actualiza las herramientas frontend y CI, conserva Python, TypeScript y la compatibilidad mínima de Home Assistant.
+- Reduce escaneos periódicos de branding y mejora el identificador de revisión de los módulos.
+- Retira código residual y añade controles estáticos de símbolos no utilizados.
+- [Notas de versión](docs/RELEASE_NOTES_3.8.4.md)
+
 ## [3.8.3] - 2026-11-29
 
 - Evita que aparezcan formularios sin estilo al abrir Argus y ofrece reintentar si falla la carga de la hoja de estilos.
