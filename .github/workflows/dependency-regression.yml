@@ -88,6 +88,6 @@ jobs:
         run: |
           set -euo pipefail
           python -m venv .venv
-          .venv/bin/python -m pip install homeassistant==2026.11.3 pytest==9.0.3 pytest-asyncio==1.4.0
+          .venv/bin/python -m pip install homeassistant==2026.11.3 pytest==9.2.0 pytest-asyncio==1.5.0
           .venv/bin/python scripts/test_backend.py
           .venv/bin/python -m pytest -q tests_core
