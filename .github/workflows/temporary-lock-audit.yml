@@ -1,0 +1,35 @@
+name: Argus lockfile and static audit (temporary)
+on:
+  push:
+    branches: [maintenance/argus-lock-audit]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Generate pnpm 12.26.0 lockfile without changing repository
+        run: |
+          set -euo pipefail
+          node -e 'const fs=require("node:fs");const p=JSON.parse(fs.readFileSync("package.json"));p.packageManager="pnpm@12.26.0";fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n")'
+          npm exec --yes --package=pnpm@12.26.0 -- pnpm install --lockfile-only --ignore-scripts --no-frozen-lockfile --strict-peer-dependencies
+          echo ARGUS_LOCK_BEGIN
+          cat pnpm-lock.yaml
+          echo ARGUS_LOCK_END
+      - name: Validate frozen install and static unused-symbol candidates
+        run: |
+          set -euo pipefail
+          npm exec --yes --package=pnpm@12.26.0 -- pnpm install --frozen-lockfile --strict-peer-dependencies
+          npm exec --yes --package=pnpm@12.26.0 -- pnpm exec tsc --noEmit
+          echo ARGUS_UNUSED_BEGIN
+          npm exec --yes --package=pnpm@12.26.0 -- pnpm exec tsc --noEmit --noUnusedLocals --noUnusedParameters || true
+          echo ARGUS_UNUSED_END
+          npm exec --yes --package=pnpm@12.26.0 -- pnpm test
+          npm exec --yes --package=pnpm@12.26.0 -- pnpm build
