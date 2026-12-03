@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { SecurityConsole } from './SecurityConsole';
 import { installSlideActionStyles } from '../../safety/slide-action';
 import { useArgusPanelBridge } from '../argus-panel-bridge';
@@ -52,7 +52,7 @@ export function SecurityConsoleRoot({ panel }: { panel: any }) {
     document.addEventListener('webkitfullscreenchange', onFsChange);
 
     const originalRender = panel._renderEntries;
-    panel._renderEntries = function(...args: any[]) {
+    panel._renderEntries = function(..._args: any[]) {
       onUpdate();
       return;
     };

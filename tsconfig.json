@@ -2,7 +2,11 @@
   "compilerOptions": {
     "target": "ES2025",
     "useDefineForClassFields": true,
-    "lib": ["ES2025", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2025",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "allowJs": false,
     "checkJs": false,
     "skipLibCheck": true,
@@ -16,7 +20,11 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "noEmit": true,
-    "jsx": "react-jsx"
+    "jsx": "react-jsx",
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
   },
-  "include": ["src"]
+  "include": [
+    "src"
+  ]
 }

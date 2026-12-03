@@ -1,5 +1,5 @@
 import { formatContextTimestamp } from '../zone-context';
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 type Mode = 'guided' | 'free';
 type Session = {
@@ -31,11 +31,6 @@ function errorMessage(error: unknown) {
   if (error && typeof error === 'object' && 'message' in error) return String(error.message);
   return String(error);
 }
-
-const diagnosisLabels = {
-  correct: 'Estado recibido', attention: 'Requiere atención',
-  unverifiable: 'Sin conexión', informational: 'No es sensor de seguridad',
-};
 
 const CONTACT_CLASSES = ['door', 'window', 'garage_door', 'opening'];
 const ACTIVITY_CLASSES = ['motion', 'occupancy', 'vibration'];

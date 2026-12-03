@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export type ZoneSensorNotice = { id:string; name:string; open:boolean; zoneNumber:number; zoneName:string };
 type Toast = ZoneSensorNotice & { closedAt?:number };

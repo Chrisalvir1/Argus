@@ -1,6 +1,6 @@
 import { type CSSProperties, type ReactNode } from 'react';
 
-export function SecurityContext({ title, detail, navigation, selection, focused, children, overviewAttention, indicators, indicatorScope, notice, closeControl, onClose, accent, view, tone = "normal", online }: {
+export function SecurityContext({ title, detail, navigation, selection, focused, children, overviewAttention, indicators, notice, closeControl, onClose, accent, view, tone = "normal", online }: {
   title: string;
   detail?: string;
   navigation?: ReactNode;

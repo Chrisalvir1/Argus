@@ -1,4 +1,3 @@
-import React from 'react';
 import {createRoot,type Root} from 'react-dom/client';
 import gridCss from 'react-grid-layout/css/styles.css?inline';
 import resizeCss from 'react-resizable/css/styles.css?inline';

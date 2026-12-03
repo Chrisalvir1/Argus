@@ -1,4 +1,3 @@
-import type { HomeAssistant } from '../core/home-assistant';
 import { ActionRegistry } from './action-registry';
 import type { ArgusPermission } from './types';
 

@@ -1,5 +1,5 @@
 import type { HassEntityId } from '../core/home-assistant';
-import type { ActionContext, ArgusAction, ArgusPermission } from './types';
+import type { ActionContext, ArgusAction } from './types';
 
 export class ActionRegistry {
   private actions = new Map<string, ArgusAction<any, any>>();

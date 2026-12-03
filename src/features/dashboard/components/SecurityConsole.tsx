@@ -184,10 +184,6 @@ export function SecurityConsole({ panel, isFullscreen, onToggleFullscreen, onUnl
     return t('system_armed') || 'ARMADO';
   };
 
-  const getIconSvg = () => {
-    return panel._getIntelligentSVG?.(isWaiting ? 'pending' : state, null, panel._isNight, triggered, idx) || '';
-  };
-
   const modeAccentStyles = {
     '--console-accent': (alarmActive ? MODE_PALETTE.alarm.css
       : state === 'armed_home' ? MODE_PALETTE.home.css
@@ -273,11 +269,8 @@ export function SecurityConsole({ panel, isFullscreen, onToggleFullscreen, onUnl
   // Keep configured order stable; live state must never move a card.
   const sortedSensors = activeSensors;
 
-  const sensorCount = sortedSensors.length;
-  const gridClass = sensorCount >= 7 ? 'console-sensors--micro' : (sensorCount >= 3 ? 'console-sensors--compact' : '');
   
   // Battery alerts strictly for configured active sensors
-  const modeSensorIds = activeSensors.map(s => s.id);
   const openSensorIds = sortedSensors.filter((sensor: any) => {
     const entity = hass?.states?.[sensor.id];
     if (!entity || ['unknown', 'unavailable', 'offline'].includes(String(entity.state).toLowerCase())) return false;
