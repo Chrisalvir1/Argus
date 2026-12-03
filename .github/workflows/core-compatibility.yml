@@ -33,6 +33,8 @@ jobs:
           uv pip install --system -r requirements.txt -r requirements_test.txt
           uv pip install --system -e . --no-deps
       - name: Test Argus diagnostics and Core contracts
+        env:
+          ARGUS_CORE_TARGET: ${{ matrix.core }}
         run: PYTHONPATH="$GITHUB_WORKSPACE" python -c 'import homeassistant.core; import pytest; raise SystemExit(pytest.main(["-q", "tests_core"]))' 
 
       - name: Run isolated legacy backend regressions
