@@ -5,7 +5,7 @@ Este directorio contiene las herramientas de automatización, publicación e ins
 ## Herramientas
 
 ### `scripts/publish.py`
-Script para validar el versionado, compilar archivos Python, ejecutar la suite de pruebas unitarias y verificar el estado del repositorio antes de publicar una versión.
+Comprobación local de consistencia de versión y estado de Git. No crea commits, tags, ni releases; la publicación corresponde al workflow de GitHub Actions tras revisión.
 
 ### `scripts/check_syntax.py`
 Script rápido para validar la sintaxis de todos los archivos Python en `custom_components/argus/` mediante `ast.parse`.

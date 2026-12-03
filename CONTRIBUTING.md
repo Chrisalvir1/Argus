@@ -10,9 +10,13 @@
 
 ```bash
 python -m compileall -q custom_components/argus
-python -m unittest discover -s tests -v
-node --check custom_components/argus/www/argus-card.js
-node --check custom_components/argus/www/argus-panel.js
+python scripts/test_backend.py
+node --check custom_components/argus/www/argus-bootstrap.js
+node --check custom_components/argus/www/argus-brand-patch.js
+pnpm install --frozen-lockfile --strict-peer-dependencies
+pnpm exec tsc --noEmit
+pnpm test
+pnpm build
 ```
 
 ## Pull requests
