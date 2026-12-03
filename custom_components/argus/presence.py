@@ -1,6 +1,5 @@
 import logging
 import asyncio
-from typing import Any
 from homeassistant.core import HomeAssistant, callback, Event
 from homeassistant.helpers.event import async_track_state_change_event
 from .storage import async_load_ui_data

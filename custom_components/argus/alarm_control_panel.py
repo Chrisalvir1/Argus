@@ -384,7 +384,7 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
             )
 
         # Spatial Model & Master Alarm Attributes
-        from .core.spatial import Property, Building, Floor, Area, Room, MasterAlarm
+        from .core.spatial import Property, Building, Floor, Area, MasterAlarm
         st_val = self._alarm_state.value if hasattr(self._alarm_state, "value") else str(self._alarm_state)
         area_house = Area("area_house", "Main House", state=st_val)
         prop = Property("prop_home", self._name, buildings=[Building("bld_main", "Main Residence", floors=[Floor("floor_1", "Main Floor", areas=[area_house])])])
@@ -1123,7 +1123,7 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
         from .core.incidents import IncidentEvent
         dev_cls = str(new_state.attributes.get("device_class", "")) if new_state else ""
         inc_event = IncidentEvent(sensor_id=entity_id, area_id="main_house", state_value=new_state.state, device_class=dev_cls)
-        inc = self._incident_engine.process_sensor_event(inc_event, mode=str(self._alarm_state))
+        self._incident_engine.process_sensor_event(inc_event, mode=str(self._alarm_state))
 
         if self._alarm_state == AlarmControlPanelState.DISARMED:
             mode_config = self._mode_config("disarmed")

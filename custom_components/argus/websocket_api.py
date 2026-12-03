@@ -1,11 +1,9 @@
 """Validated WebSocket API for the Argus frontend panel with per-instance isolation."""
 from __future__ import annotations
 
-import base64
 import copy
 import datetime
 import logging
-import os
 import time
 import uuid
 
@@ -1818,7 +1816,6 @@ async def ws_argus_save_user_access_pin(hass, connection, msg) -> None:
         return
 
     is_admin = profile.get("role") == "admin"
-    is_self = profile.get("id") == msg["argus_user_id"]
     can_change = is_admin
     if not can_change:
         connection.send_error(msg["id"], "unauthorized", "Permission denied to change PIN")

@@ -2,7 +2,7 @@
 import logging
 import voluptuous as vol
 
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant
 from homeassistant.components import websocket_api
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 

@@ -7,25 +7,15 @@ from typing import Any, Dict, List, Optional
 
 try:
     from .state_machine import (
-        ARMED_STATES,
-        STATE_ARMED_AWAY,
-        STATE_ARMED_HOME,
-        STATE_ARMED_NIGHT,
         STATE_DISARMED,
         STATE_PENDING,
         STATE_TRIGGERED,
-        is_armed_state,
     )
 except ImportError:
     from state_machine import (  # type: ignore
-        ARMED_STATES,
-        STATE_ARMED_AWAY,
-        STATE_ARMED_HOME,
-        STATE_ARMED_NIGHT,
         STATE_DISARMED,
         STATE_PENDING,
         STATE_TRIGGERED,
-        is_armed_state,
     )
 
 

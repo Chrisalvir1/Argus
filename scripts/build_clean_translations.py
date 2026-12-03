@@ -1,5 +1,4 @@
 # Complete, unified, multi-language translation generator for Argus Home Hub
-import json, re
 
 # All reference keys with proper base English and Spanish meanings
 TRANSLATION_MAP = {

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import colorsys
 import copy
 import logging
 from types import SimpleNamespace

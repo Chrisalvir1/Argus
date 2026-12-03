@@ -1,7 +1,6 @@
 """Argus Panic & SOS Emergency Notification Manager."""
 from __future__ import annotations
 
-from typing import Any
 
 SOS_TEXT = {
     "es": (
