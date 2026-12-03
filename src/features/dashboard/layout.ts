@@ -4,7 +4,6 @@ import type {
   Layout,
   Layouts,
   StoredDashboardLayout,
-  DashboardLayoutBreakpoint,
   StoredDashboardLayoutV3,
   StoredDashboardLayoutV5,
 } from './types';

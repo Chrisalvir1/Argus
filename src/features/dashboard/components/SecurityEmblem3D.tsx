@@ -214,8 +214,6 @@ export function SecurityEmblem3D(props: EmblemProps & { fallback: React.ReactNod
     guardShape.quadraticCurveTo(-.18, -.30, -.24, -.30);
     guardShape.quadraticCurveTo(-.30, -.30, -.30, -.24); guardShape.closePath();
     for (let i = 0; i < 4; i++) {
-      const sx = i === 0 || i === 3 ? -1 : 1;
-      const sy = i < 2 ? 1 : -1;
       const guard = new THREE.Group(); guard.visible = false; scene.add(guard); cornerGuards.push(guard);
       const glassBracket = mesh(new THREE.ExtrudeGeometry(guardShape, { depth: .12, bevelEnabled: true, bevelSize: .018, bevelThickness: .025, bevelSegments: 1, curveSegments: 4 }), guardAway, guard);
       glassBracket.position.z = -.04;

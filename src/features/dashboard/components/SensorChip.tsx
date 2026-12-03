@@ -1,5 +1,3 @@
-import React from 'react';
-
 export type SensorVisual = 'door' | 'garage' | 'window' | 'motion' | 'lock' | 'generic';
 
 // HA metadata is authoritative; names and friendly names do not participate.
@@ -89,7 +87,7 @@ export function LiquidGlassClockIcon({ isInstant, size = 13 }: { isInstant?: boo
   );
 }
 
-export function SensorChip({ id, name, isOpen, isBlocking, isBypassed, isUnavailable, unavailableLabel, battery, delay, iconHtml, statusLabelOpen, statusLabelClosed, bypassedLabel, isLockLike, visualType }: SensorChipProps) {
+export function SensorChip({ name, isOpen, isBlocking, isBypassed, isUnavailable, unavailableLabel, battery, delay, iconHtml, statusLabelOpen, statusLabelClosed, bypassedLabel, isLockLike, visualType }: SensorChipProps) {
   const visual = visualType || (isLockLike ? 'lock' : 'generic');
   let batHtml = null;
   if (battery !== null) {
