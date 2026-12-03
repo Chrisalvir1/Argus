@@ -32,7 +32,10 @@ class TestV210RuntimeContract(unittest.TestCase):
         self.assertTrue('"typescript":"7.0.2"' in package or '"typescript": "7.0.2"' in package)
         for workflow in ("validate.yml", "release.yml"):
             source = (ROOT / ".github" / "workflows" / workflow).read_text()
-            self.assertIn("node-version: '26.13.1'", source)
+            pin = (ROOT / ".node-version").read_text().strip()
+            self.assertEqual(pin, (ROOT / ".nvmrc").read_text().strip())
+            self.assertTrue(pin.startswith("26."))
+            self.assertIn(f"node-version: '{pin}'", source)
             self.assertIn("Version 7.0.2", source)
 
     def test_ecmascript_2025_strict_contract(self):

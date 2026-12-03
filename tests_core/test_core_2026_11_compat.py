@@ -1,6 +1,7 @@
-"""Smoke tests for the officially supported Home Assistant Core 2026.11 target."""
+"""Smoke tests for the selected supported Home Assistant Core target."""
 
 import importlib
+import os
 
 import homeassistant.core  # Initialize Core's voluptuous compatibility layer first.
 from homeassistant import const
@@ -9,14 +10,13 @@ from homeassistant.helpers.restore_state import RestoreEntity
 
 
 def test_exact_core_target():
-    assert (const.MAJOR_VERSION, const.MINOR_VERSION, str(const.PATCH_VERSION)) == (
-        2026,
-        11,
-        "3",
-    )
+    expected = os.environ.get("ARGUS_CORE_TARGET", "2026.11.3")
+    assert expected in {"2026.11.3", "2026.12.0"}
+    actual = f"{const.MAJOR_VERSION}.{const.MINOR_VERSION}.{const.PATCH_VERSION}"
+    assert actual == expected
 
 
-def test_argus_platform_and_websocket_modules_import_with_core_2026_11():
+def test_argus_platform_and_websocket_modules_import_with_selected_core():
     modules = (
         "custom_components.argus",
         "custom_components.argus.alarm_control_panel",

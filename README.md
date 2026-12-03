@@ -13,7 +13,7 @@ Dashboard contextual, zonas opcionales, armado en espera, bypass temporal con re
 
 **Actualización desde v2.6.8:** conserva la integración existente y sus entidades. Lee la [guía de migración](docs/MIGRATION_3.0.0.md) y las [notas de versión](docs/RELEASE_NOTES_3.0.0.md) antes de actualizar. Las novedades se configuran voluntariamente; no es obligatorio activar Zonas.
 
-Objetivo: Home Assistant Core 2026.11.3. El frontend compilado está incluido; Node.js no es necesario para instalar Argus.
+Objetivo de compatibilidad: Home Assistant Core 2026.11.3 y validación adicional con 2026.12.0. El frontend compilado está incluido; Node.js no es necesario para instalar Argus.
 
 <br>
 
@@ -139,7 +139,7 @@ Lee las [notas de v3.0.1](docs/RELEASE_NOTES_3.0.1.md). La validación visual en
 
 Config YAML opcional y detallado: [examples/configuration.yaml](examples/configuration.yaml). La voz se configura preferentemente en Argus → Modos / SOS → Voz de Argus. El YAML solo requiere `arming_voice` y permite definir motor, reproductores y textos predeterminados.
 
-Versiones fijadas por el lockfile: React/React DOM 19.3.1, Vite 8.4.0, TypeScript 7.0.2, Three.js 0.187.0 y react-grid-layout 2.3.0. El entorno declarado usa Node.js 26.13.1 y Python 3.14.10. La integración no instala paquetes Python adicionales y usa el Python proporcionado por Home Assistant. Estas versiones describen el entorno declarado; no sustituyen las pruebas en tu instalación.
+Versiones fijadas por el lockfile: React/React DOM 19.3.1, Vite 8.4.1, TypeScript 7.0.2, Three.js 0.187.0 y react-grid-layout 2.3.0. El entorno declarado usa Node.js 26.14.0 y Python 3.14.10. La integración no instala paquetes Python adicionales y usa el Python proporcionado por Home Assistant. Estas versiones describen el entorno declarado; no sustituyen las pruebas en tu instalación.
 
 ## 📖 ¿Qué es Argus Home Hub?
 
