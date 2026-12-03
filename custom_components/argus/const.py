@@ -1,5 +1,5 @@
 """Constants for the Argus Home Hub integration."""
-from homeassistant.const import CONF_CODE, CONF_NAME
+from homeassistant.const import CONF_CODE as CONF_CODE, CONF_NAME as CONF_NAME
 DOMAIN = "argus"
 NAME = "Argus Home Hub"
 VERSION = "3.8.3"

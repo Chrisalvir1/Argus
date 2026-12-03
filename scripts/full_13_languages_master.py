@@ -1,4 +1,4 @@
-import json, re, sys
+import json, re
 
 with open("scripts/keys_es.json") as f:
     ES = json.load(f)
