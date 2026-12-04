@@ -43,7 +43,7 @@ export default defineConfig({
     'process.env.DRAGGABLE_DEBUG': 'false',
   },
   build: {
-    target: 'esnext',
+    target: 'es2026',
     lib: {
       entry: 'src/app/index.ts',
       formats: ['es'],
