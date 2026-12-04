@@ -166,13 +166,10 @@ _tmpl.innerHTML = `
 
 
 <div class="wrap" style="display:none !important;">
-  <div class="glass hero liquid-glass">
+  <div class="glass hero liquid-glass argus-floating-topbar">
     <div class="hero-left">
-      <img src="/api/argus_static/argus_logo.png" alt="Argus Logo" style="width: 75px; height: 75px; border-radius: 18px; object-fit: cover; box-shadow: 0 8px 24px rgba(0,0,0,0.25); flex-shrink: 0;">
-      <div>
-        <h1>Argus Home Hub</h1>
-        <p id="p-hero-desc"></p>
-      </div>
+      <img src="/api/argus_static/argus_logo.png" alt="Argus Logo" class="hero-brand-logo">
+      <h1>Argus Home Hub</h1>
     </div>
     <div class="hero-context" aria-live="polite">
       <div class="hero-clock"><strong id="hero-clock-time">--:--</strong><span id="hero-clock-date"></span></div>
@@ -1196,7 +1193,7 @@ class ArgusPanel extends HTMLElement {
     if (labelEl) labelEl.textContent = cur === 'auto' ? this._t('use_ha_language') : langDef.label;
 
 
-    set('p-hero-desc',    t('hero_desc'));
+    // Header title is static; subtitle removed for floating topbar.
     set('h-instances',    t('instances'));
     set('h-modes',        t('modes'));
     set('h-automations',  t('automations'));

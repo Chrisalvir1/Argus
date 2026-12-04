@@ -2352,14 +2352,87 @@
   .argus-apple-progressbar { margin-top: 0; }
 }
 
-/* ── Unified Apple Liquid Glass (buttons, menus, submenus, modals & cards) ── */
+/* ── Unified Apple Liquid Glass & Floating Topbar ────────────────────────── */
 :host {
-  --argus-lg-surface: linear-gradient(155deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.05) 45%, rgba(255, 255, 255, 0.02) 100%);
-  --argus-lg-surface-hover: linear-gradient(155deg, rgba(255, 255, 255, 0.19) 0%, rgba(255, 255, 255, 0.08) 50%, rgba(255, 255, 255, 0.04) 100%);
-  --argus-lg-border: rgba(255, 255, 255, 0.22);
-  --argus-lg-border-hover: rgba(255, 255, 255, 0.36);
-  --argus-lg-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
-  --argus-lg-blur: blur(22px) saturate(165%);
+  --argus-lg-surface: linear-gradient(145deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.045) 38%, rgba(45, 212, 191, 0.05) 100%), rgba(10, 18, 28, 0.46);
+  --argus-lg-surface-hover: linear-gradient(145deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.08) 42%, rgba(94, 234, 212, 0.09) 100%), rgba(14, 24, 38, 0.56);
+  --argus-lg-border: rgba(255, 255, 255, 0.24);
+  --argus-lg-border-hover: rgba(167, 243, 208, 0.5);
+  --argus-lg-shadow: 0 18px 42px -12px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.36), inset 0 0 26px rgba(94, 234, 212, 0.05), inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+  --argus-lg-blur: blur(28px) saturate(185%);
+}
+
+:host .hero.argus-floating-topbar {
+  position: sticky !important;
+  top: 10px !important;
+  z-index: 9999 !important;
+  padding: 10px 18px !important;
+  border-radius: 20px !important;
+  min-height: 54px;
+  margin-bottom: 12px !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+}
+:host .hero.argus-floating-topbar .hero-left {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 10px !important;
+  width: auto !important;
+  min-width: 0;
+}
+:host .hero.argus-floating-topbar .hero-brand-logo {
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 9px !important;
+  object-fit: cover;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  flex-shrink: 0;
+}
+:host .hero.argus-floating-topbar h1 {
+  margin: 0 !important;
+  font-size: 18px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+:host .hero.argus-floating-topbar .hero-context {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  margin-left: auto !important;
+}
+:host .hero.argus-floating-topbar .hero-clock {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: baseline !important;
+  gap: 8px !important;
+  padding-right: 12px !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.18) !important;
+}
+:host .hero.argus-floating-topbar .hero-clock strong {
+  font-size: 1.08rem !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em !important;
+}
+:host .hero.argus-floating-topbar .hero-clock span {
+  font-size: 11px !important;
+  margin-top: 0 !important;
+  opacity: 0.85 !important;
+  white-space: nowrap;
+}
+@media (max-width: 750px) {
+  :host .hero.argus-floating-topbar {
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    text-align: left !important;
+    padding: 9px 14px !important;
+  }
+  :host .hero.argus-floating-topbar h1 { font-size: 16px !important; }
+  :host .hero.argus-floating-topbar .hero-clock span { display: none !important; }
 }
 
 :host(:not(.argus-contrast-high):not(.argus-perf-essential)) .liquid-glass,
@@ -2373,36 +2446,36 @@
 :host(:not(.argus-contrast-high):not(.argus-perf-essential)) .ios-confirm-card,
 :host(:not(.argus-contrast-high):not(.argus-perf-essential)) .modal,
 :host(:not(.argus-contrast-high):not(.argus-perf-essential)) #profile-dropdown {
-  background: var(--argus-lg-surface);
-  border-color: var(--argus-lg-border);
-  box-shadow: var(--argus-lg-shadow);
-  -webkit-backdrop-filter: var(--argus-lg-blur);
-  backdrop-filter: var(--argus-lg-blur);
+  background: var(--argus-lg-surface) !important;
+  border: 1px solid var(--argus-lg-border) !important;
+  box-shadow: var(--argus-lg-shadow) !important;
+  -webkit-backdrop-filter: var(--argus-lg-blur) !important;
+  backdrop-filter: var(--argus-lg-blur) !important;
 }
 
-:host(:not(.argus-contrast-high):not(.argus-perf-essential)) button:not(.console-sensor):not(.liquid-btn):not(.pin-btn-round),
+:host(:not(.argus-contrast-high):not(.argus-perf-essential)) button:not(.console-sensor):not(.liquid-btn):not(.pin-btn-round):not(.tab),
 :host(:not(.argus-contrast-high):not(.argus-perf-essential)) .btn,
 :host(:not(.argus-contrast-high):not(.argus-perf-essential)) .ghost,
 :host(:not(.argus-contrast-high):not(.argus-perf-essential)) .hero-profile-pill,
 :host(:not(.argus-contrast-high):not(.argus-perf-essential)) .glass-control,
-:host(:not(.argus-contrast-high):not(.argus-perf-essential)) .tabs button,
 :host(:not(.argus-contrast-high):not(.argus-perf-essential)) .subtabs button,
 :host(:not(.argus-contrast-high):not(.argus-perf-essential)) #profile-dropdown button,
 :host(:not(.argus-contrast-high):not(.argus-perf-essential)) .file-card-btn {
-  border-color: var(--argus-lg-border);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -1px 0 rgba(255, 255, 255, 0.05), 0 4px 14px rgba(0, 0, 0, 0.22);
-  -webkit-backdrop-filter: blur(16px) saturate(150%);
-  backdrop-filter: blur(16px) saturate(150%);
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background 200ms ease, border-color 200ms ease, box-shadow 220ms ease;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.04) 55%, rgba(45, 212, 191, 0.04) 100%) !important;
+  border: 1px solid var(--argus-lg-border) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 -1px 0 rgba(255, 255, 255, 0.06), 0 6px 18px rgba(0, 0, 0, 0.3) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(175%) !important;
+  backdrop-filter: blur(20px) saturate(175%) !important;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background 200ms ease, border-color 200ms ease, box-shadow 220ms ease !important;
 }
 
-:host(:not(.argus-contrast-high):not(.argus-perf-essential)) button:not(.console-sensor):not(.liquid-btn):not(.pin-btn-round):hover:not(:disabled),
+:host(:not(.argus-contrast-high):not(.argus-perf-essential)) button:not(.console-sensor):not(.liquid-btn):not(.pin-btn-round):not(.tab):hover:not(:disabled),
 :host(:not(.argus-contrast-high):not(.argus-perf-essential)) .hero-profile-pill:hover,
-:host(:not(.argus-contrast-high):not(.argus-perf-essential)) .tabs button:hover,
 :host(:not(.argus-contrast-high):not(.argus-perf-essential)) .subtabs button:hover,
 :host(:not(.argus-contrast-high):not(.argus-perf-essential)) #profile-dropdown button:hover {
-  border-color: var(--argus-lg-border-hover);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 8px 20px rgba(0, 0, 0, 0.28);
+  background: var(--argus-lg-surface-hover) !important;
+  border-color: var(--argus-lg-border-hover) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 10px 24px rgba(0, 0, 0, 0.36), 0 0 16px rgba(94, 234, 212, 0.16) !important;
 }
 
 :host(:not(.argus-contrast-high):not(.argus-perf-essential)) button:not(:disabled):active,
