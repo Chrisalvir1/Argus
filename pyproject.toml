@@ -7,5 +7,5 @@ dependencies = []
 [tool.argus.runtime]
 python = "3.14.10"
 node = "26.14.0-lts"
-typescript = "7.0.2"
+typescript = "7.1.1-rc"
 ecmascript = "ES2025"
