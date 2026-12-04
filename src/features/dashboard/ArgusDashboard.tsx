@@ -328,11 +328,11 @@ export function ArgusDashboard({
           className="argus-dashboard__restore-entry"
           onClick={() => setEditing(true)}
         >
-          {getT('show_hidden_widgets', 'Mostrar widgets ocultos')}
+          {getT('show_hidden_widgets', (typeof window !== 'undefined' && (window as any)._argusLang === 'en') ? 'Show hidden widgets' : 'Mostrar widgets ocultos')}
         </button>
       )}
       <div className="argus-dashboard__feedback" aria-live="polite">
-        {editing ? message : (message || getT('hold_widget_to_edit', 'Mantén presionado un widget para moverlo o cambiar su tamaño'))}
+        {editing ? message : (message || getT('hold_widget_to_edit', (typeof window !== 'undefined' && (window as any)._argusLang === 'en') ? 'Hold a widget to move or resize it' : 'Mantén presionado un widget para moverlo o cambiar su tamaño'))}
       </div>
       <ErrorBoundary>
         <ResponsiveGridLayout

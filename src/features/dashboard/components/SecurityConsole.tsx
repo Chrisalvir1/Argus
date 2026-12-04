@@ -28,6 +28,15 @@ export function SecurityConsole({ panel, isFullscreen, onToggleFullscreen, onUnl
   const [bypassError, setBypassError] = useState<string | null>(null);
   const bridge = useArgusPanelBridge(panel);
   const [tick, setTick] = useState(0);
+  const [, setLangTick] = useState(0);
+  useEffect(() => {
+    const onLang = () => setLangTick(v => v + 1);
+    window.addEventListener('argus-lang-changed', onLang);
+    return () => window.removeEventListener('argus-lang-changed', onLang);
+  }, []);
+  const argusLang = typeof window !== 'undefined' ? (window as any)._argusLang : undefined;
+  const isEn = argusLang === 'en' || (!argusLang && String(panel?._hass?.language || '').toLowerCase().startsWith('en'));
+  const bi = (es: string, en: string) => (isEn ? en : es);
   const lastArmedMode = useRef<Record<string, string>>({});
   const consoleRoot = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -177,7 +186,7 @@ export function SecurityConsole({ panel, isFullscreen, onToggleFullscreen, onUnl
     if (state === 'unknown' || state === 'unavailable') return t('unavailable');
     if (state === 'arming') return t('arming');
     if (state === 'pending') return t('pending');
-    if (state === 'disarmed') return 'DESARMADO';
+    if (state === 'disarmed') return t('system_disarmed') || bi('DESARMADO', 'DISARMED');
     if (state === 'armed_home') return (t('system_armed') || 'ARMADO') + ' · ' + (t('mode_home') || 'CASA');
     if (state === 'armed_away') return (t('system_armed') || 'ARMADO') + ' · ' + (t('mode_away') || 'AUSENTE');
     if (state === 'armed_night') return (t('system_armed') || 'ARMADO') + ' · ' + (t('mode_night') || 'NOCHE');
@@ -208,8 +217,8 @@ export function SecurityConsole({ panel, isFullscreen, onToggleFullscreen, onUnl
     setBypassError(null);
     try {
       const confirmed = await panel._showArgusConfirmModal(bypass
-        ? `${name} quedará omitido durante este armado. La protección será parcial.`
-        : `${name} volverá a estar protegido y podrá disparar la alarma.`);
+        ? `${name} ${bi('quedará omitido durante este armado. La protección será parcial.', 'will be bypassed during this arming. Protection will be partial.')}`
+        : `${name} ${bi('volverá a estar protegido y podrá disparar la alarma.', 'will be protected again and can trigger the alarm.')}`);
       if (!confirmed) return;
       await panel._send('argus/cycle_bypass', { entry_id: entry.entry_id, entity_id: entityId, bypass, generation });
     } catch (error) {
@@ -233,8 +242,8 @@ export function SecurityConsole({ panel, isFullscreen, onToggleFullscreen, onUnl
     setBypassError(null);
     try {
       const code = await panel._showArgusInputModal({
-        title: 'Armar con bypass',
-        label: 'Los sensores pendientes quedarán omitidos durante este armado. Introduce el PIN de override.',
+        title: bi('Armar con bypass', 'Arm with bypass'),
+        label: bi('Los sensores pendientes quedarán omitidos durante este armado. Introduce el PIN de override.', 'Pending sensors will be bypassed during this arming. Enter the override PIN.'),
         type: 'password',
         numeric: true,
       });
@@ -283,7 +292,7 @@ export function SecurityConsole({ panel, isFullscreen, onToggleFullscreen, onUnl
   const configuredZones = (panel._ui?.zones_enabled !== false ? panel._ui?.zones || [] : []).filter((zone: any) => zone.enabled !== false);
   const triggeredSensorId = hass?.states?.[entry.entity_id]?.attributes?.triggered_by;
   const zones = configuredZones.map((zone: any, index: number) => ({
-    id: zone.id, name: `Zona ${zone.number || index + 1}`, area: zone.area || '', number: zone.number || index + 1,
+    id: zone.id, name: `${bi('Zona', 'Zone')} ${zone.number || index + 1}`, area: zone.area || '', number: zone.number || index + 1,
     triggered: triggered && (zone.entity_ids || []).includes(triggeredSensorId),
     open: (zone.entity_ids || []).some((id: string) => {
       const entity = hass?.states?.[id];
@@ -327,7 +336,9 @@ export function SecurityConsole({ panel, isFullscreen, onToggleFullscreen, onUnl
   const incidentSensor = triggeredSensorId && hass?.states?.[triggeredSensorId];
   const confirmed = panel._hass?.states?.[entry.entity_id];
   const confirmedState = confirmed?.state || 'unknown';
-  const modeNames = { home: 'En Casa', away: 'Ausente', night: 'Noche' };
+  const modeNames = isEn
+    ? { home: 'Home', away: 'Away', night: 'Night' }
+    : { home: 'En Casa', away: 'Ausente', night: 'Noche' };
   const modeConfigs = panel._ui?.modes?.__by_entity__?.[entry.entity_id] || panel._ui?.modes || {};
   const confirmedTarget = String(confirmed?.attributes?.arming_target || confirmedState).replace(/^armed_/, '');
   const modeName = modeNames[confirmedTarget as keyof typeof modeNames];
@@ -346,21 +357,21 @@ export function SecurityConsole({ panel, isFullscreen, onToggleFullscreen, onUnl
   const pendingZones = zoneChecks.filter((status: string) => status === 'pending').length;
   const unknownZones = configuredZones.filter((zone: {entity_ids?: string[]}) => !zone.entity_ids?.length || zone.entity_ids.some(id => checkZone([id]) === 'unknown')).length;
   const mode = String(hass?.states?.[entry.entity_id]?.attributes?.triggered_mode || '').replace(/^armed_/, '');
-  const incidentMode = ({ home: 'En Casa', away: 'Ausente', night: 'Noche' } as Record<string, string>)[mode];
+  const incidentMode = modeNames[mode as keyof typeof modeNames];
   const degraded = sortedSensors.some(sensor => !sensor.isBypassed && !cycleBypassed.includes(sensor.id) &&
     (!hass?.states?.[sensor.id] || ['unknown', 'unavailable', 'offline'].includes(hass.states[sensor.id].state)));
-  const officialState = confirmedWaiting ? 'Armado en espera'
-    : confirmedState === 'triggered' ? 'ALARMA ACTIVA'
-    : confirmedState.startsWith('armed_') && modeName ? `Armado · ${modeName}`
-    : confirmedState === 'disarmed' ? 'Desarmado'
-    : ['arming', 'pending'].includes(confirmedState) ? 'Armado en curso' : 'Estado sin verificar';
+  const officialState = confirmedWaiting ? bi('Armado en espera', 'Arming pending')
+    : confirmedState === 'triggered' ? bi('ALARMA ACTIVA', 'ALARM TRIGGERED')
+    : confirmedState.startsWith('armed_') && modeName ? `${bi('Armado', 'Armed')} · ${modeName}`
+    : confirmedState === 'disarmed' ? bi('Desarmado', 'Disarmed')
+    : ['arming', 'pending'].includes(confirmedState) ? bi('Armado en curso', 'Arming in progress') : bi('Estado sin verificar', 'Unverified state');
   const affectedZones = configuredZones.filter((zone: { entity_ids?: string[] }) =>
     zone.entity_ids?.some(id => cycleBypassed.includes(id))).map((zone: { area?: string; number?: number }) =>
-    zone.area || `Zona ${zone.number}`);
+    zone.area || `${bi('Zona', 'Zone')} ${zone.number}`);
   const statusDetail = [
-    pendingZones ? `Zonas que requieren atención: ${pendingZones}.` : '',
-    unknownZones ? `${unknownZones} zona(s) sin verificar.` : '',
-    !zoneChecks.length ? 'No hay zonas evaluables en este alcance.' : '',
+    pendingZones ? `${bi('Zonas que requieren atención', 'Zones needing attention')}: ${pendingZones}.` : '',
+    unknownZones ? `${unknownZones} ${bi('zona(s) sin verificar.', 'unverified zone(s).')}` : '',
+    !zoneChecks.length ? bi('No hay zonas evaluables en este alcance.', 'No evaluable zones in this scope.') : '',
   ].filter(Boolean).join(' ');
   const emergencyNumber = panel._ui?.emergency_number ? panel._normaliseEmergencyNumber?.(panel._ui.emergency_number) : '';
 
@@ -380,11 +391,11 @@ export function SecurityConsole({ panel, isFullscreen, onToggleFullscreen, onUnl
             <span className="console-hud-loc" title={fullHudLoc}><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-7h6v7"/></svg><span className="console-home-text">{fullHudLoc}</span></span>
             <div role="status" aria-live="polite" className="argus-connection-pill" data-online={isOnline ? 'true' : 'false'}>
               <i className="argus-connection-dot"></i>
-              <span className="argus-connection-label">{isOnline ? 'Argus en línea' : 'Argus desconectado'}</span>
+              <span className="argus-connection-label">{isOnline ? bi('Argus en línea', 'Argus online') : bi('Argus desconectado', 'Argus offline')}</span>
             </div>
             <div className="console-hud-right">
               {panel._currentProfile && panel.classList.contains('argus-compact') && !isFullscreen && (
-                <button type="button" className="ghost argus-card-profile-trigger" aria-label="Ajustes del perfil" aria-haspopup="dialog"
+                <button type="button" className="ghost argus-card-profile-trigger" aria-label={bi('Ajustes del perfil', 'Profile settings')} aria-haspopup="dialog"
                   onClick={() => (panel.shadowRoot as ShadowRoot)?.querySelector<HTMLElement>('.hero-profile-pill')?.click()}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
                     <circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" />
@@ -433,20 +444,20 @@ export function SecurityConsole({ panel, isFullscreen, onToggleFullscreen, onUnl
             </div>
           </div>
 
-          <nav inert={verificationOpen || undefined} aria-label="Modos de seguridad y emergencia" className={`liquid-stack console-modes-vertical ${modesDisabled ? 'sos-modes-locked' : ''}`}>
-            <span className="console-nav-caption">Modos de seguridad</span>
-            <button type="button" aria-pressed={state === 'armed_home'} disabled={modesDisabled} className={`liquid-btn btn-home ${state==='armed_home'?'active':isPending && pendingTarget==='armed_home'?'mode-requested':''}`} onClick={() => bridge.handleAction(idx, 'home')}><span className="console-mode-dot" aria-hidden="true" /><span className="console-mode-label">{t('mode_home') || 'En Casa'}</span></button>
-            <button type="button" aria-pressed={state === 'armed_away'} disabled={modesDisabled} className={`liquid-btn btn-away ${state==='armed_away'?'active':isPending && pendingTarget==='armed_away'?'mode-requested':''}`} onClick={() => bridge.handleAction(idx, 'away')}><span className="console-mode-dot" aria-hidden="true" /><span className="console-mode-label">{t('mode_away') || 'Ausente'}</span></button>
-            <button type="button" aria-pressed={state === 'armed_night'} disabled={modesDisabled} className={`liquid-btn btn-night ${state==='armed_night'?'active':isPending && pendingTarget==='armed_night'?'mode-requested':''}`} onClick={() => bridge.handleAction(idx, 'night')}><span className="console-mode-dot" aria-hidden="true" /><span className="console-mode-label">{t('mode_night') || 'Noche'}</span></button>
+          <nav inert={verificationOpen || undefined} aria-label={bi('Modos de seguridad y emergencia', 'Security and emergency modes')} className={`liquid-stack console-modes-vertical ${modesDisabled ? 'sos-modes-locked' : ''}`}>
+            <span className="console-nav-caption">{bi('Modos de seguridad', 'Security modes')}</span>
+            <button type="button" aria-pressed={state === 'armed_home'} disabled={modesDisabled} className={`liquid-btn btn-home ${state==='armed_home'?'active':isPending && pendingTarget==='armed_home'?'mode-requested':''}`} onClick={() => bridge.handleAction(idx, 'home')}><span className="console-mode-dot" aria-hidden="true" /><span className="console-mode-label">{t('mode_home') || bi('En Casa', 'Home')}</span></button>
+            <button type="button" aria-pressed={state === 'armed_away'} disabled={modesDisabled} className={`liquid-btn btn-away ${state==='armed_away'?'active':isPending && pendingTarget==='armed_away'?'mode-requested':''}`} onClick={() => bridge.handleAction(idx, 'away')}><span className="console-mode-dot" aria-hidden="true" /><span className="console-mode-label">{t('mode_away') || bi('Ausente', 'Away')}</span></button>
+            <button type="button" aria-pressed={state === 'armed_night'} disabled={modesDisabled} className={`liquid-btn btn-night ${state==='armed_night'?'active':isPending && pendingTarget==='armed_night'?'mode-requested':''}`} onClick={() => bridge.handleAction(idx, 'night')}><span className="console-mode-dot" aria-hidden="true" /><span className="console-mode-label">{t('mode_night') || bi('Noche', 'Night')}</span></button>
             {(isPending || state.startsWith('armed_') || triggered) && <SlideAction
               panel={panel}
               kind="disarm"
-              label={isPending ? 'Desliza para cancelar el armado' : (t('slide_disarm') || 'Desliza para desarmar')}
-              touchLabel={isPending ? 'Cancelar armado' : (t('tap_disarm') || 'Desarmar')}
+              label={isPending ? bi('Desliza para cancelar el armado', 'Slide to cancel arming') : (t('slide_disarm') || bi('Desliza para desarmar', 'Slide to disarm'))}
+              touchLabel={isPending ? bi('Cancelar armado', 'Cancel arming') : (t('tap_disarm') || bi('Desarmar', 'Disarm'))}
               icon={<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>}
               onConfirm={() => bridge.handleAction(idx, 'disarm')}
             />}
-            <span className="console-nav-caption console-nav-sos">SOS / Pánico</span>
+            <span className="console-nav-caption console-nav-sos">{bi('SOS / Pánico', 'SOS / Panic')}</span>
             {<SlideAction
               panel={panel}
               kind="sos"
@@ -468,36 +479,36 @@ export function SecurityConsole({ panel, isFullscreen, onToggleFullscreen, onUnl
             online={isOnline}
             focused={verificationOpen}
             onClose={closeContext}
-            closeControl={<button ref={verificationClose} type="button" aria-label="Cerrar verificación" onClick={closeContext}>Cerrar</button>}
+            closeControl={<button ref={verificationClose} type="button" aria-label={bi('Cerrar verificación', 'Close verification')} onClick={closeContext}>{bi('Cerrar', 'Close')}</button>}
             tone={alarmActive ? 'alarm' : isPending || cycleBypassed.length ? 'warning' : 'normal'}
             overviewAttention={showOverview && pendingZones > 0}
             accent={state.startsWith('armed_') && !alarmActive ? modeAccentStyles['--console-accent'] : undefined}
             indicatorScope="global"
-            notice={unknownZones ? `${unknownZones} zona(s) sin verificar: revisa conexión o configuración.` : undefined}
+            notice={unknownZones ? `${unknownZones} ${bi('zona(s) sin verificar: revisa conexión o configuración.', 'unverified zone(s): check connection or configuration.')}` : undefined}
             indicators={configuredZones.length ? [
-              { label: 'Zonas', value: zoneChecks.length, onClick: () => selectContextZone(null) },
-              { label: 'Listas', value: readyZones, onClick: () => selectContextZone(null, 'ready') },
-              { label: 'Pendientes', value: pendingZones, onClick: () => selectContextZone(null, 'pending') },
+              { label: bi('Zonas', 'Zones'), value: zoneChecks.length, onClick: () => selectContextZone(null) },
+              { label: bi('Listas', 'Ready'), value: readyZones, onClick: () => selectContextZone(null, 'ready') },
+              { label: bi('Pendientes', 'Pending'), value: pendingZones, onClick: () => selectContextZone(null, 'pending') },
             ] : undefined}
             selection={<>
               <button hidden={verificationOpen || !configuredZones.length} ref={verificationOrigin} className="context-tool context-verify-entry" data-pending={pendingZones > 0 ? "true" : "false"} type="button"
                 onClick={() => selectContextZone(null)}>
-                <strong>Verificar zonas</strong><span>Revisar todas las zonas o una individualmente.</span>
+                <strong>{bi('Verificar zonas', 'Verify zones')}</strong><span>{bi('Revisar todas las zonas o una individualmente.', 'Check all zones or one individually.')}</span>
               </button>
-              <section hidden={!verificationOpen} className="context-verification-dialog" aria-label="Verificar zonas"
+              <section hidden={!verificationOpen} className="context-verification-dialog" aria-label={bi('Verificar zonas', 'Verify zones')}
                 onKeyDown={event => {
                   if (event.key === 'Escape') {
                     event.stopPropagation();
                     closeContext();
                   }
                 }}>
-                <div className="context-heading"><strong>Verificar zonas</strong>
+                <div className="context-heading"><strong>{bi('Verificar zonas', 'Verify zones')}</strong>
 
                 </div>
                 <div className="context-zone-picker">
-                  <label>Zona
-                    <select aria-label="Zona contextual" value={selectedZoneId || ''} onChange={event => selectContextZone(event.target.value || null)}>
-                      <option value="">Todas las zonas</option>
+                  <label>{bi('Zona', 'Zone')}
+                    <select aria-label={bi('Zona contextual', 'Contextual zone')} value={selectedZoneId || ''} onChange={event => selectContextZone(event.target.value || null)}>
+                      <option value="">{bi('Todas las zonas', 'All zones')}</option>
                       {zones.map((zone: {id: string; name: string; area: string}) =>
                         <option key={zone.id} value={zone.id}>{zone.name}{zone.area ? ' · ' + zone.area : ''}</option>)}
                     </select>
@@ -506,22 +517,22 @@ export function SecurityConsole({ panel, isFullscreen, onToggleFullscreen, onUnl
                 <div className="context-tools context-verification">
                   <button className="context-tool" type="button" aria-pressed={diagnosticOpen}
                     onClick={() => setContextView(view => view.kind === 'details' ? {...view, tab: 'diagnostic'} : view)}>
-                    <strong>Estado actual</strong>
+                    <strong>{bi('Estado actual', 'Current status')}</strong>
                   </button>
                   {panel._isAdmin && <button className="context-tool" type="button" aria-pressed={chooseTest}
-                    disabled={zoneFilter !== 'all' && !selectedZoneId} title={zoneFilter !== 'all' && !selectedZoneId ? 'Selecciona una zona o Todas las zonas antes de iniciar una prueba física.' : undefined} onClick={() => setContextView(view => view.kind === 'details' ? {...view, tab: 'physical'} : view)}>
-                    <strong>Prueba física</strong>
+                    disabled={zoneFilter !== 'all' && !selectedZoneId} title={zoneFilter !== 'all' && !selectedZoneId ? bi('Selecciona una zona o Todas las zonas antes de iniciar una prueba física.', 'Select a zone or All zones before starting a physical test.') : undefined} onClick={() => setContextView(view => view.kind === 'details' ? {...view, tab: 'physical'} : view)}>
+                    <strong>{bi('Prueba física', 'Physical test')}</strong>
                   </button>}
                 </div>
             <ContextSensorChecks key={entry.entry_id} panel={panel} entryId={entry.entry_id}
               zones={selectedZoneId && !selectedZone ? [] : zoneFilter === 'all' ? configuredZones : configuredZones.filter((zone: any) => checkZone(zone.entity_ids || []) === zoneFilter)} zone={selectedZone} online={isOnline} states={hass?.states}
               canStart={confirmedState === 'disarmed' && !alarmActive && !isPending}
-              scopeLabel={selectedZoneId && !selectedZone ? 'Zona no disponible' : zoneFilter === 'pending' ? 'Zonas pendientes' : zoneFilter === 'ready' ? 'Zonas listas' : undefined}
+              scopeLabel={selectedZoneId && !selectedZone ? bi('Zona no disponible', 'Zone unavailable') : zoneFilter === 'pending' ? bi('Zonas pendientes', 'Pending zones') : zoneFilter === 'ready' ? bi('Zonas listas', 'Ready zones') : undefined}
               visible={verificationOpen} diagnostic={diagnosticOpen} choose={chooseTest} />
               </section>
             </>}
             navigation={<>
-              {testing && <button type="button" onClick={() => void panel._stopWalkTest()}>Finalizar prueba</button>}
+              {testing && <button type="button" onClick={() => void panel._stopWalkTest()}>{bi('Finalizar prueba', 'End test')}</button>}
               {(panicActive || triggered) && emergencyNumber && <div className="context-tools">
                 <small>Llamada de emergencia</small>
                 {callOpen ? <div className="context-call" role="group" aria-label="Confirmación de llamada"

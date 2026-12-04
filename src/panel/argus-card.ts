@@ -56,6 +56,7 @@ class ArgusCardEditor extends HTMLElement {
     const alarmEntities = Object.keys(this._hass.states || {})
       .filter(k => k.startsWith('alarm_control_panel.'));
 
+    const isEn = !String(this._hass?.language || '').toLowerCase().startsWith('es');
     this.innerHTML = `
       <style>
         .argus-editor { padding: 16px; display: grid; gap: 14px; font-family: 'Outfit', Inter, system-ui, sans-serif; }
@@ -66,27 +67,27 @@ class ArgusCardEditor extends HTMLElement {
       </style>
       <div class="argus-editor">
         <label>
-          Entidad de Alarma Argus
+          ${isEn ? 'Argus Alarm Entity' : 'Entidad de Alarma Argus'}
           <select id="entity-sel">
             ${alarmEntities.map(e => `<option value="${e}" ${e === entityId ? 'selected' : ''}>${e}</option>`).join('')}
           </select>
-          <span class="hint">Detectada automáticamente. Solo cámbiala si tienes varias alarmas.</span>
+          <span class="hint">${isEn ? 'Auto-detected. Only change if you have multiple alarms.' : 'Detectada automáticamente. Solo cámbiala si tienes varias alarmas.'}</span>
         </label>
         <label>
-          Diseño / Modo de Vista
+          ${isEn ? 'Layout / View Mode' : 'Diseño / Modo de Vista'}
           <select id="mode-sel">
-            <option value="compact" ${mode === 'compact' ? 'selected' : ''}>✨ Instancia Activa (Consola Liquid Glass · Recomendado)</option>
-            <option value="panel" ${mode === 'panel' ? 'selected' : ''}>📊 Panel Completo (Dashboard, widgets e historial)</option>
-            <option value="basic" ${mode === 'basic' ? 'selected' : ''}>🛡️ Básico (Tarjeta compacta con teclado PIN)</option>
+            <option value="compact" ${mode === 'compact' ? 'selected' : ''}>${isEn ? '✨ Active Instance (Liquid Glass Console · Recommended)' : '✨ Instancia Activa (Consola Liquid Glass · Recomendado)'}</option>
+            <option value="panel" ${mode === 'panel' ? 'selected' : ''}>${isEn ? '📊 Full Panel (Dashboard, widgets & history)' : '📊 Panel Completo (Dashboard, widgets e historial)'}</option>
+            <option value="basic" ${mode === 'basic' ? 'selected' : ''}>${isEn ? '🛡️ Basic (Compact card with PIN keypad)' : '🛡️ Básico (Tarjeta compacta con teclado PIN)'}</option>
           </select>
           <div class="opt-grp hint">
-            ${mode === 'compact' ? 'Muestra la consola de seguridad de Instancias Activas con el escudo dinámico, modos iluminados, control táctil seguro y sensores.' :
-              mode === 'panel' ? 'Muestra todo el panel de control de Argus con su cuadrícula de widgets e historial de eventos.' :
-              'Muestra la tarjeta de alarma ligera con fondo oscuro sólido y teclado PIN.'}
+            ${mode === 'compact' ? (isEn ? 'Shows the Active Instance security console with dynamic emblem, lit modes, safe touch control and sensors.' : 'Muestra la consola de seguridad de Instancias Activas con el escudo dinámico, modos iluminados, control táctil seguro y sensores.') :
+              mode === 'panel' ? (isEn ? 'Shows the full Argus control panel with its widget grid and activity history.' : 'Muestra todo el panel de control de Argus con su cuadrícula de widgets e historial de eventos.') :
+              (isEn ? 'Shows the lightweight alarm card with dark background and PIN keypad.' : 'Muestra la tarjeta de alarma ligera con fondo oscuro sólido y teclado PIN.')}
           </div>
         </label>
         <label>
-          Título de la Tarjeta (opcional)
+          ${isEn ? 'Card Title (optional)' : 'Título de la Tarjeta (opcional)'}
           <input id="title-input" type="text" placeholder="Argus Security" value="${this._config?.title || ''}"/>
         </label>
       </div>`;

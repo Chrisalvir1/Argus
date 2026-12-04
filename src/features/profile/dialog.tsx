@@ -60,7 +60,8 @@ type ChoiceProps = { nativeProps: Record<string, unknown>; children: React.React
 function ProfileChoices({nativeProps, children, choices, initial}: ChoiceProps) {
   const [selected, setSelected] = React.useState(initial);
   const select = React.useRef<HTMLSelectElement>(null);
-  return <div className="profile-choices" role="group" aria-label={String(nativeProps['aria-label'] || 'Preferencia')}>
+  const isEn = typeof window !== 'undefined' && (window as any)._argusLang === 'en';
+  return <div className="profile-choices" role="group" aria-label={String(nativeProps['aria-label'] || (isEn ? 'Preference' : 'Preferencia'))}>
     <select {...nativeProps} ref={select} defaultValue={initial} style={{display: 'none'}} aria-hidden="true" tabIndex={-1}>{children}</select>
     {choices.map(choice => <button key={choice.value} type="button" className="profile-choice" aria-pressed={selected === choice.value} onClick={() => {
       if (!select.current || select.current.disabled) return;
@@ -169,14 +170,14 @@ function DialogView({ html, phase, onClose, onClosed, top, right }: { html: stri
       className="argus-profile-settings"
       role="dialog"
       aria-modal={mobile ? 'true' : undefined}
-      aria-label="Ajustes del perfil"
+      aria-label={(window as any)._argusLang === 'en' ? 'Profile settings' : 'Ajustes del perfil'}
       aria-hidden={phase === 'closed' ? 'true' : undefined}
       tabIndex={-1}
       onAnimationEnd={event => {
         if (event.target === event.currentTarget && phase === 'closing') onClosed();
       }}
     >
-      <button type="button" className="argus-profile-dialog-close" aria-label="Cerrar ajustes" onClick={onClose}>
+      <button type="button" className="argus-profile-dialog-close" aria-label={(window as any)._argusLang === 'en' ? 'Close settings' : 'Cerrar ajustes'} onClick={onClose}>
         <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3 3 10 10M13 3 3 13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
       </button>
       <div>{settings}</div>
