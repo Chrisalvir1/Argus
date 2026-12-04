@@ -70,27 +70,28 @@ function Host({ widget, node, editing, onHide, onReset, sizes, onSize, resizable
     return f;
   };
 
+  const isEnWidget = typeof window !== 'undefined' && (window as any)._argusLang === 'en';
   const sizeLabels = {
-    compact: getT('widget_size_compact', 'Compacto'),
-    medium: getT('widget_size_medium', 'Mediano'),
-    large: getT('widget_size_large', 'Amplio'),
+    compact: getT('widget_size_compact', isEnWidget ? 'Compact' : 'Compacto'),
+    medium: getT('widget_size_medium', isEnWidget ? 'Medium' : 'Mediano'),
+    large: getT('widget_size_large', isEnWidget ? 'Large' : 'Amplio'),
   };
   return (
     <article className="argus-widget" data-widget-kind={widget.kind} data-widget-id={widget.id} style={gestureStyle}>
       <header
         className="argus-widget__edit-header argus-widget__drag-handle"
-        aria-label={`${getT('drag', 'Mover')} ${widget.title}`}
-        title={getT('drag', 'Arrastra desde aquí para mover')}
+        aria-label={`${getT('drag', isEnWidget ? 'Move' : 'Mover')} ${widget.title}`}
+        title={getT('drag', isEnWidget ? 'Drag from here to move' : 'Arrastra desde aquí para mover')}
       >
         <span className="argus-widget__grip" aria-hidden="true">⠿</span>
         <strong>{widget.title}</strong>
         <details className="argus-widget__options">
-          <summary aria-label={`${getT('settings', 'Opciones')} ${widget.title}`} title={getT('settings', 'Opciones')}>
+          <summary aria-label={`${getT('settings', isEnWidget ? 'Options' : 'Opciones')} ${widget.title}`} title={getT('settings', isEnWidget ? 'Options' : 'Opciones')}>
             •••
           </summary>
           <div className="argus-widget__menu">
             {sizes.length > 1 && (
-              <div className="argus-widget__sizes" role="group" aria-label={getT('size', 'Tamaño')}>
+              <div className="argus-widget__sizes" role="group" aria-label={getT('size', isEnWidget ? 'Size' : 'Tamaño')}>
                 {sizes.map(size => (
                   <button type="button" key={size.size} onClick={event => {
                     onSize(size);
