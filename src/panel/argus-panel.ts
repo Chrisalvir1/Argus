@@ -166,6 +166,7 @@ _tmpl.innerHTML = `
 
 
 <div class="wrap" style="display:none !important;">
+  <div id="argus-topbar-sentinel" class="argus-topbar-sentinel"></div>
   <div class="glass hero liquid-glass argus-floating-topbar">
     <div class="hero-left">
       <img src="/api/argus_static/argus_logo.png" alt="Argus Logo" class="hero-brand-logo">
@@ -1583,23 +1584,32 @@ class ArgusPanel extends HTMLElement {
 
   _syncFloatingTopbar() {
     const topbar = this.shadowRoot?.querySelector('.hero.argus-floating-topbar') as HTMLElement | null;
-    if (!topbar) return;
+    const sentinel = this.shadowRoot?.getElementById('argus-topbar-sentinel') as HTMLElement | null;
+    if (!topbar || !sentinel) return;
     const rect = this.getBoundingClientRect();
     if (!rect.width) return;
-    if (this._haHeaderBottom == null && rect.top >= 0 && rect.top <= 120) {
+    if (rect.top > 0 && rect.top <= 120) {
       this._haHeaderBottom = Math.round(rect.top);
     }
     const isFullscreen = this.classList.contains('fullscreen-active');
-    const minTop = isFullscreen ? 10 : Math.max(10, (this._haHeaderBottom ?? (rect.top > 0 ? Math.round(rect.top) : 0)) + 10);
-    const top = Math.max(minTop, Math.round(rect.top) + 10);
-    const pad = window.innerWidth <= 750 ? 10 : 24;
-    const width = Math.min(1400, Math.max(240, Math.round(rect.width) - pad * 2));
-    const left = Math.round(rect.left + (rect.width - width) / 2);
-    const height = Math.round(topbar.getBoundingClientRect().height || 58);
-    this.style.setProperty('--argus-topbar-top', `${top}px`);
-    this.style.setProperty('--argus-topbar-left', `${left}px`);
-    this.style.setProperty('--argus-topbar-width', `${width}px`);
-    this.style.setProperty('--argus-topbar-offset', `${height + pad + 10}px`);
+    const haTop = isFullscreen ? 0 : (this._haHeaderBottom ?? (rect.top > 0 ? Math.round(rect.top) : 0));
+    const minTop = haTop + 10;
+    const sentinelRect = sentinel.getBoundingClientRect();
+    const shouldPin = sentinelRect.top < minTop;
+    if (shouldPin) {
+      const pad = window.innerWidth <= 750 ? 10 : 24;
+      const width = Math.min(1400, Math.max(240, Math.round(rect.width) - pad * 2));
+      const left = Math.round(rect.left + (rect.width - width) / 2);
+      const height = Math.round(topbar.getBoundingClientRect().height || 58);
+      sentinel.style.height = `${height + 12}px`;
+      this.style.setProperty('--argus-topbar-top', `${minTop}px`);
+      this.style.setProperty('--argus-topbar-left', `${left}px`);
+      this.style.setProperty('--argus-topbar-width', `${width}px`);
+      topbar.classList.add('is-pinned');
+    } else {
+      topbar.classList.remove('is-pinned');
+      sentinel.style.height = '0px';
+    }
   }
 
   _enhanceGlassSelects(root: ParentNode | null) {
