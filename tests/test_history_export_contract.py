@@ -3,7 +3,11 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PANEL_SOURCE = (ROOT / "src/panel/argus-panel.ts").read_text(encoding="utf-8")
+PANEL_SOURCE = (
+    (ROOT / "src/panel/argus-panel.ts").read_text(encoding="utf-8")
+    + (ROOT / "src/panel/lang-es.ts").read_text(encoding="utf-8")
+    + (ROOT / "src/panel/lang-en.ts").read_text(encoding="utf-8")
+)
 EXPORT_SOURCE = (ROOT / "src/features/history/export.ts").read_text(encoding="utf-8")
 PDF_SOURCE = (ROOT / "src/features/history/pdf.ts").read_text(encoding="utf-8")
 

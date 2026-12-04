@@ -2351,3 +2351,235 @@
   .argus-boot-logo { display: none; }
   .argus-apple-progressbar { margin-top: 0; }
 }
+
+/* ── Unified Apple Liquid Glass & Floating Topbar ────────────────────────── */
+:host {
+  --argus-lg-surface: linear-gradient(145deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.045) 38%, rgba(45, 212, 191, 0.05) 100%), rgba(10, 18, 28, 0.46);
+  --argus-lg-surface-hover: linear-gradient(145deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.08) 42%, rgba(94, 234, 212, 0.09) 100%), rgba(14, 24, 38, 0.56);
+  --argus-lg-border: rgba(255, 255, 255, 0.24);
+  --argus-lg-border-hover: rgba(167, 243, 208, 0.5);
+  --argus-lg-shadow: 0 18px 42px -12px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.36), inset 0 0 26px rgba(94, 234, 212, 0.05), inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+  --argus-lg-blur: blur(28px) saturate(185%);
+}
+
+:host .hero.argus-floating-topbar {
+  position: sticky !important;
+  top: 10px !important;
+  z-index: 9999 !important;
+  padding: 10px 18px !important;
+  border-radius: 20px !important;
+  min-height: 54px;
+  margin-bottom: 12px !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+}
+:host .hero.argus-floating-topbar .hero-left {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 10px !important;
+  width: auto !important;
+  min-width: 0;
+}
+:host .hero.argus-floating-topbar .hero-brand-logo {
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 9px !important;
+  object-fit: cover;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  flex-shrink: 0;
+}
+:host .hero.argus-floating-topbar h1 {
+  margin: 0 !important;
+  font-size: 18px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+:host .hero.argus-floating-topbar .hero-context {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  margin-left: auto !important;
+}
+:host .hero.argus-floating-topbar .hero-clock {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: baseline !important;
+  gap: 8px !important;
+  padding-right: 12px !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.18) !important;
+}
+:host .hero.argus-floating-topbar .hero-clock strong {
+  font-size: 1.08rem !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em !important;
+}
+:host .hero.argus-floating-topbar .hero-clock span {
+  font-size: 11px !important;
+  margin-top: 0 !important;
+  opacity: 0.85 !important;
+  white-space: nowrap;
+}
+@media (max-width: 750px) {
+  :host .wrap,
+  :host #w-instances {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+  :host .hero.argus-floating-topbar {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    text-align: left !important;
+    padding: 8px 12px !important;
+    min-height: 48px !important;
+    gap: 8px !important;
+  }
+  :host .hero.argus-floating-topbar .hero-left {
+    width: auto !important;
+    flex: 1 1 auto !important;
+    flex-direction: row !important;
+    justify-content: flex-start !important;
+    align-items: center !important;
+    gap: 8px !important;
+    min-width: 0 !important;
+  }
+  :host .hero.argus-floating-topbar .hero-brand-logo {
+    width: 26px !important;
+    height: 26px !important;
+    border-radius: 7px !important;
+  }
+  :host .hero.argus-floating-topbar h1 {
+    font-size: 13px !important;
+    margin: 0 !important;
+    text-align: left !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  :host .hero.argus-floating-topbar .hero-context {
+    width: auto !important;
+    flex: 0 0 auto !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 8px !important;
+    margin: 0 !important;
+  }
+  :host .hero.argus-floating-topbar .hero-clock {
+    width: auto !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    padding: 0 8px 0 0 !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.2) !important;
+    gap: 0 !important;
+  }
+  :host .hero.argus-floating-topbar #hero-clock-time,
+  :host .hero.argus-floating-topbar .hero-clock strong {
+    width: auto !important;
+    font-size: 13px !important;
+    display: inline !important;
+  }
+  :host .hero.argus-floating-topbar #hero-clock-date,
+  :host .hero.argus-floating-topbar .hero-clock span {
+    display: none !important;
+  }
+  :host .hero.argus-floating-topbar #hero-profile-container {
+    width: auto !important;
+    margin: 0 !important;
+  }
+  :host .hero.argus-floating-topbar .hero-profile-pill {
+    padding: 4px 8px !important;
+    min-height: 30px !important;
+    gap: 5px !important;
+    font-size: 11px !important;
+    max-width: 134px !important;
+  }
+  :host .hero.argus-floating-topbar .hero-profile-pill > div {
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  :host #w-modes #mode-tabs,
+  :host #mode-tabs,
+  :host .tabs {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    justify-content: flex-start !important;
+    flex-wrap: nowrap !important;
+  }
+  :host #w-modes #mode-tabs .tab,
+  :host #mode-tabs .tab,
+  :host .tabs .tab {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: max-content !important;
+    padding: 8px 12px !important;
+  }
+}
+
+:host(:not(.argus-contrast-high):not(.argus-perf-essential)) .liquid-glass,
+:host(:not(.argus-contrast-high):not(.argus-perf-essential)) .glass,
+:host(:not(.argus-contrast-high):not(.argus-perf-essential)) .card,
+:host(:not(.argus-contrast-high):not(.argus-perf-essential)) .mode-section-card,
+:host(:not(.argus-contrast-high):not(.argus-perf-essential)) .mode-sirens-card,
+:host(:not(.argus-contrast-high):not(.argus-perf-essential)) .argus-bootstrap-card,
+:host(:not(.argus-contrast-high):not(.argus-perf-essential)) .lang-modal-card,
+:host(:not(.argus-contrast-high):not(.argus-perf-essential)) .walk-test-modal-card,
+:host(:not(.argus-contrast-high):not(.argus-perf-essential)) .ios-confirm-card,
+:host(:not(.argus-contrast-high):not(.argus-perf-essential)) .modal,
+:host(:not(.argus-contrast-high):not(.argus-perf-essential)) #profile-dropdown {
+  background: var(--argus-lg-surface) !important;
+  border: 1px solid var(--argus-lg-border) !important;
+  box-shadow: var(--argus-lg-shadow) !important;
+  -webkit-backdrop-filter: var(--argus-lg-blur) !important;
+  backdrop-filter: var(--argus-lg-blur) !important;
+}
+
+:host(:not(.argus-contrast-high):not(.argus-perf-essential)) button:not(.console-sensor):not(.liquid-btn):not(.pin-btn-round):not(.tab),
+:host(:not(.argus-contrast-high):not(.argus-perf-essential)) .btn,
+:host(:not(.argus-contrast-high):not(.argus-perf-essential)) .ghost,
+:host(:not(.argus-contrast-high):not(.argus-perf-essential)) .hero-profile-pill,
+:host(:not(.argus-contrast-high):not(.argus-perf-essential)) .glass-control,
+:host(:not(.argus-contrast-high):not(.argus-perf-essential)) .subtabs button,
+:host(:not(.argus-contrast-high):not(.argus-perf-essential)) #profile-dropdown button,
+:host(:not(.argus-contrast-high):not(.argus-perf-essential)) .file-card-btn {
+  color: #f1f5f9 !important;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.04) 55%, rgba(45, 212, 191, 0.04) 100%) !important;
+  border: 1px solid var(--argus-lg-border) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 -1px 0 rgba(255, 255, 255, 0.06), 0 6px 18px rgba(0, 0, 0, 0.3) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(175%) !important;
+  backdrop-filter: blur(20px) saturate(175%) !important;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background 200ms ease, border-color 200ms ease, box-shadow 220ms ease !important;
+}
+
+:host(:not(.argus-contrast-high):not(.argus-perf-essential)) button:not(.console-sensor):not(.liquid-btn):not(.pin-btn-round):not(.tab):hover:not(:disabled),
+:host(:not(.argus-contrast-high):not(.argus-perf-essential)) .hero-profile-pill:hover,
+:host(:not(.argus-contrast-high):not(.argus-perf-essential)) .subtabs button:hover,
+:host(:not(.argus-contrast-high):not(.argus-perf-essential)) #profile-dropdown button:hover {
+  background: var(--argus-lg-surface-hover) !important;
+  border-color: var(--argus-lg-border-hover) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 10px 24px rgba(0, 0, 0, 0.36), 0 0 16px rgba(94, 234, 212, 0.16) !important;
+}
+
+:host(:not(.argus-contrast-high):not(.argus-perf-essential)) button:not(:disabled):active,
+:host(:not(.argus-contrast-high):not(.argus-perf-essential)) .hero-profile-pill:active {
+  transform: scale(0.975);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host button,
+  :host .hero-profile-pill {
+    transition: none !important;
+    transform: none !important;
+  }
+}
