@@ -143,7 +143,7 @@ Lee las [notas de v3.0.1](docs/RELEASE_NOTES_3.0.1.md). La validación visual en
 
 Config YAML opcional y detallado: [examples/configuration.yaml](examples/configuration.yaml). La voz se configura preferentemente en Argus → Modos / SOS → Voz de Argus. El YAML solo requiere `arming_voice` y permite definir motor, reproductores y textos predeterminados.
 
-Versiones fijadas por el lockfile: React/React DOM 19.3.1, Vite 8.4.1, TypeScript 7.0.2, Three.js 0.187.0 y react-grid-layout 2.3.0. El entorno declarado usa Node.js 26.14.0, pnpm 12.26.0 y Python 3.14.10. La integración no instala paquetes Python adicionales y usa el Python proporcionado por Home Assistant. Estas versiones describen el entorno declarado; no sustituyen las pruebas en tu instalación.
+Versiones fijadas por el lockfile: React/React DOM 19.3.1, Vite 8.4.1, TypeScript 7.1.1-rc (target y lib ES2026), Three.js 0.187.0 y react-grid-layout 2.3.0. El entorno declarado usa Node.js 26.14.0, pnpm 12.26.0 y Python 3.14.10. La integración no instala paquetes Python adicionales y usa el Python proporcionado por Home Assistant. Estas versiones describen el entorno declarado; no sustituyen las pruebas en tu instalación.
 
 ## 📖 ¿Qué es Argus Home Hub?
 

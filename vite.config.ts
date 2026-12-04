@@ -43,7 +43,9 @@ export default defineConfig({
     'process.env.DRAGGABLE_DEBUG': 'false',
   },
   build: {
-    target: 'esnext',
+    target: 'es2026',
+    // CSS targets are independent of ECMAScript; preserve the prior CSS target.
+    cssTarget: 'esnext',
     lib: {
       entry: 'src/app/index.ts',
       formats: ['es'],
