@@ -1153,6 +1153,7 @@ class ArgusPanel extends HTMLElement {
 
   async _refreshLocalizedUi() {
     await _loadLangPack(this._getCurrentLangCode());
+    (window as any)._argusLang = this._getCurrentLangCode();
     (window as any)._argusT = (key: string) => this._t(key);
     (window as any)._argusDashboardReadyBtn = this._t('edit_dashboard_done') || '✓ Listo';
     (window as any)._argusDashboardEditBtn = '✥ ' + (this._t('edit_dashboard') || 'Editar tablero');
@@ -1257,6 +1258,19 @@ class ArgusPanel extends HTMLElement {
     set('lbl-mas-ajustes', '🎨 ' + t('lbl_aesthetic_custom'));
     set('edit-widgets-label', this._widgetEditing ? ('✓ ' + t('done')) : `⚙️ ${this._t('edit_widgets') || 'Config. Widgets'}`);
     set('lbl-temperature-source', t('temp_displayed'));
+    const isEn = this._getCurrentLangCode() === 'en';
+    const setBtn = (id: string, text: string, aria: string, title?: string) => {
+      const el = s(id);
+      if (!el) return;
+      el.textContent = text;
+      el.setAttribute('aria-label', aria);
+      if (title) el.setAttribute('title', title);
+    };
+    setBtn('btn-refresh-history', isEn ? '🔄 Refresh' : '🔄 Actualizar', isEn ? 'Refresh History' : 'Actualizar Historial', isEn ? 'Refresh' : 'Actualizar');
+    setBtn('btn-export-forensic', isEn ? '📄 Export' : '📄 Exportar', isEn ? 'Export History' : 'Exportar Historial', isEn ? 'Export' : 'Exportar');
+    setBtn('btn-clear-log', isEn ? '🗑️ Clear' : '🗑️ Limpiar', isEn ? 'Clear History' : 'Limpiar Historial', isEn ? 'Clear' : 'Limpiar');
+    const emailEl = s('email-action');
+    if (emailEl) emailEl.textContent = isEn ? '✉️ Suggestions' : '✉️ Sugerencias';
     set('lbl-panel-bg-upload',  t('lbl_load_file'));
     set('lbl-hub-bg-upload',    t('lbl_load_file'));
     set('lbl-uploaded-files-title', t('lbl_uploaded_files'));
@@ -3298,7 +3312,7 @@ class ArgusPanel extends HTMLElement {
       const card = document.createElement('div');
       card.style.cssText = 'width:min(420px,94vw);padding:22px;border:1px solid rgba(255,255,255,.2);border-radius:22px;background:linear-gradient(145deg,rgba(35,48,64,.97),rgba(20,27,40,.97));box-shadow:0 24px 64px rgba(0,0,0,.55);color:#fff;font:inherit';
       const text = document.createElement('p');
-      text.textContent = 'Hay cambios de este modo sin guardar. ¿Quieres guardarlos antes de continuar?';
+      text.textContent = this._getCurrentLangCode() === 'en' ? 'This mode has unsaved changes. Do you want to save them before continuing?' : 'Hay cambios de este modo sin guardar. ¿Quieres guardarlos antes de continuar?';
       text.style.cssText = 'margin:0 0 18px;line-height:1.5;text-align:center';
       const actions = document.createElement('div');
       actions.style.cssText = 'display:grid;grid-template-columns:1fr;gap:9px';
@@ -3390,13 +3404,14 @@ class ArgusPanel extends HTMLElement {
       || !tabs.querySelector('[data-mode-view="voice"]');
     if (tabsNeedRebuild) {
       tabs.className = 'tabs';
+      const isEnTabs = this._getCurrentLangCode() === 'en';
       tabs.innerHTML = `
         <div class="tab-bubble"></div>
         <button type="button" class="tab" data-mode-view="zones">
           <span class="tab-icon" style="font-size:20px">🛡️</span>
-          <span class="tab-label">Zonas</span>
+          <span class="tab-label">${isEnTabs ? 'Zones' : 'Zonas'}</span>
         </button>
-        <button type="button" class="tab" data-mode-view="voice"><span class="tab-icon">🔊</span><span class="tab-label">Voz de Argus</span></button>
+        <button type="button" class="tab" data-mode-view="voice"><span class="tab-icon">🔊</span><span class="tab-label">${isEnTabs ? 'Argus Voice' : 'Voz de Argus'}</span></button>
         ${modes.map(m => `
           <button type="button" class="tab ${m === this._mode ? 'active' : ''}" data-mode="${m}">
             <span class="tab-icon" style="font-size: 20px;">${icons[m]}</span>
@@ -3598,7 +3613,7 @@ class ArgusPanel extends HTMLElement {
               </div>
             </div>
             <div class="small" style="margin-top:12px;opacity:0.82;font-size:12px;">
-              ℹ️ Argus no llama automáticamente. El teléfono de emergencia solo se abre si una persona pulsa la acción de llamada.
+              ${this._getCurrentLangCode() === 'en' ? 'ℹ️ Argus does not call automatically. The emergency dialer only opens if a person taps the call action.' : 'ℹ️ Argus no llama automáticamente. El teléfono de emergencia solo se abre si una persona pulsa la acción de llamada.'}
             </div>
           </div>
 
@@ -3607,11 +3622,11 @@ class ArgusPanel extends HTMLElement {
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:12px;flex-wrap:wrap;">
               <div>
                 <div class="mode-section-title" style="font-size:15px;font-weight:900;margin-bottom:4px;">⚡ ${this._t('sos_actions') || 'Dispositivos y Acciones SOS'}</div>
-                <p class="small" style="margin:0;opacity:0.75;">Estas sirenas y dispositivos compatibles se activarán al dispararse SOS. Esta selección se guarda aparte de las sirenas de cada modo.</p>
+                <p class="small" style="margin:0;opacity:0.75;">${this._getCurrentLangCode() === 'en' ? 'These sirens and compatible devices will activate when SOS is triggered. This selection is saved separately from each mode.' : 'Estas sirenas y dispositivos compatibles se activarán al dispararse SOS. Esta selección se guarda aparte de las sirenas de cada modo.'}</p>
               </div>
               ${readonly ? '' : `
                 <button class="ghost" id="btn-mode-select-sos-outputs" style="padding:8px 16px;font-size:12px;font-weight:800;border-radius:12px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.16);cursor:pointer;">
-                  ＋ Agregar dispositivos y paneles compatibles
+                  ${this._getCurrentLangCode() === 'en' ? '＋ Add compatible devices & panels' : '＋ Agregar dispositivos y paneles compatibles'}
                 </button>
               `}
             </div>
@@ -3626,13 +3641,13 @@ class ArgusPanel extends HTMLElement {
           <div class="mode-section-card" id="sos-notifications-card" style="width:100%;box-sizing:border-box;padding:20px 24px;border-radius:18px;">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;gap:12px;flex-wrap:wrap;">
               <div>
-                <div class="mode-section-title" style="font-size:15px;font-weight:900;margin-bottom:4px;">📱 Notificaciones móviles</div>
-                <p class="small" style="margin:0;line-height:1.5;opacity:.84;">Para recibir un aviso SOS en un teléfono, instala Home Assistant Companion, conéctalo a esta instancia y permite las notificaciones en el teléfono. Después elige aquí el servicio de ese dispositivo (por ejemplo, notify.mobile_app_mi_telefono), pulsa Agregar y guarda la configuración. Repite para cada teléfono.</p>
+                <div class="mode-section-title" style="font-size:15px;font-weight:900;margin-bottom:4px;">${this._getCurrentLangCode() === 'en' ? '📱 Mobile notifications' : '📱 Notificaciones móviles'}</div>
+                <p class="small" style="margin:0;line-height:1.5;opacity:.84;">${this._getCurrentLangCode() === 'en' ? 'To receive an SOS alert on a phone, install Home Assistant Companion, connect it to this instance and allow notifications. Then choose the device service here, click Add and save.' : 'Para recibir un aviso SOS en un teléfono, instala Home Assistant Companion, conéctalo a esta instancia y permite las notificaciones en el teléfono. Después elige aquí el servicio de ese dispositivo (por ejemplo, notify.mobile_app_mi_telefono), pulsa Agregar y guarda la configuración. Repite para cada teléfono.'}</p>
               </div>
-              ${readonly ? '' : `<div style="display:flex;gap:8px;align-items:center;flex:1 1 280px;max-width:460px;"><select id="sos-notif-select" class="glass-control" aria-label="Teléfono o servicio para avisos SOS" style="flex:1;min-width:0"></select><button type="button" class="ghost" id="btn-add-sos-notif" aria-label="Agregar destino de notificación SOS" style="white-space:nowrap">＋ Agregar</button></div>`}
+              ${readonly ? '' : `<div style="display:flex;gap:8px;align-items:center;flex:1 1 280px;max-width:460px;"><select id="sos-notif-select" class="glass-control" aria-label="${this._getCurrentLangCode() === 'en' ? 'Phone or service for SOS alerts' : 'Teléfono o servicio para avisos SOS'}" style="flex:1;min-width:0"></select><button type="button" class="ghost" id="btn-add-sos-notif" aria-label="${this._getCurrentLangCode() === 'en' ? 'Add SOS notification target' : 'Agregar destino de notificación SOS'}" style="white-space:nowrap">${this._getCurrentLangCode() === 'en' ? '＋ Add' : '＋ Agregar'}</button></div>`}
             </div>
             <div id="sos-notif-targets" aria-live="polite" style="display:flex;flex-wrap:wrap;gap:8px;width:100%;"></div>
-            <p class="small" style="margin:12px 0 0;opacity:.78;line-height:1.45;">Al activar SOS, Argus solicita a Home Assistant que envíe el aviso a cada servicio guardado. Guardar esta lista no manda una prueba. La entrega depende de que el teléfono esté registrado y tenga permiso para recibir avisos. La lista también se usa para avisos críticos. Argus no envía SMS ni llama automáticamente; un SMS requiere un servicio de mensajería configurado en Home Assistant y cualquier llamada exige que alguien pulse la acción del teléfono.</p>
+            <p class="small" style="margin:12px 0 0;opacity:.78;line-height:1.45;">${this._getCurrentLangCode() === 'en' ? 'When SOS triggers, Argus asks Home Assistant to send the alert to each saved service. Saving this list does not send a test; delivery depends on device registration and notification permissions.' : 'Al activar SOS, Argus solicita a Home Assistant que envíe el aviso a cada servicio guardado. Guardar esta lista no manda una prueba. La entrega depende de que el teléfono esté registrado y tenga permiso para recibir avisos. La lista también se usa para avisos críticos. Argus no envía SMS ni llama automáticamente; un SMS requiere un servicio de mensajería configurado en Home Assistant y cualquier llamada exige que alguien pulse la acción del teléfono.'}</p>
             ${readonly ? '' : `<span id="sos-notif-status" role="status" style="display:block;margin-top:8px;min-height:18px;font-size:12px;font-weight:700;"></span>`}
           </div>
         </div>
@@ -3679,21 +3694,22 @@ class ArgusPanel extends HTMLElement {
 
         <div class="mode-section-card" id="mode-zone-summary"></div>
         <div class="mode-section-card" id="mode-arming-card">
-          <div class="mode-section-title">Armado</div>
+          <div class="mode-section-title">${this._getCurrentLangCode() === 'en' ? 'Arming' : 'Armado'}</div>
           <label class="checkbox-label" style="display:flex;align-items:center;gap:8px;margin-top:10px">
             <input type="checkbox" id="mode-wait-if-open" ${cfg.open_sensors_policy === 'pending' ? 'checked' : ''} ${readonly ? 'disabled' : ''}>
-            Modo de armado en espera hasta cerrar sensores
+            ${this._getCurrentLangCode() === 'en' ? 'Wait-to-arm mode until sensors are closed' : 'Modo de armado en espera hasta cerrar sensores'}
           </label>
-          <p class="small">Argus anunciará los sensores pendientes y armará cuando todos estén cerrados.</p>
+          <p class="small">${this._getCurrentLangCode() === 'en' ? 'Argus will announce pending sensors and arm once all are closed.' : 'Argus anunciará los sensores pendientes y armará cuando todos estén cerrados.'}</p>
         </div>
 
         <div class="mode-section-card mode-sirens-card">
           <div class="mode-section-title">📢 ${this._t('siren_section')}</div>
-          <p class="small">Dispositivos compatibles de Home Assistant, incluidos los integrados por MQTT. Se activan al dispararse la alarma y se apagan al desarmar. La selección pertenece a este modo; puedes repetir dispositivos en otros modos y editarlos por separado.</p>
+          <p class="small">${this._getCurrentLangCode() === 'en' ? 'Compatible Home Assistant devices, including MQTT-integrated ones. They activate when the alarm triggers and turn off when disarmed. This selection belongs to this mode; you can reuse devices in other modes and edit them separately.' : 'Dispositivos compatibles de Home Assistant, incluidos los integrados por MQTT. Se activan al dispararse la alarma y se apagan al desarmar. La selección pertenece a este modo; puedes repetir dispositivos en otros modos y editarlos por separado.'}</p>
           <div class="mode-sensor-grid" id="siren-chips">
             ${alarmOutputs.map(x => this._chip(x, x.startsWith('alarm_control_panel.') ? 'external_panel' : 'siren')).join('') || `<div class="mode-sensor-none">${this._t('none_selected')}</div>`}
           </div>
           ${sirens.filter(x => x.startsWith('light.')).map(x => {
+            const isEnLight = this._getCurrentLangCode() === 'en';
             const setting = cfg.light_siren_settings?.[x] || {};
             const attrs = this._hass?.states?.[x]?.attributes || {};
             const modes = Array.isArray(attrs.supported_color_modes) ? attrs.supported_color_modes : [];
@@ -3702,17 +3718,18 @@ class ArgusPanel extends HTMLElement {
             const rgb = Array.isArray(setting.rgb_color) ? setting.rgb_color : [255, 0, 0];
             const hex = '#' + rgb.map(v => Number(v).toString(16).padStart(2, '0')).join('');
             const flash = setting.flash_mode || (setting.gentle_flash ? 'gentle' : 'none');
-            return `<details class="light-siren-settings" data-light-output="${this._escapeHtml(x)}"><summary><strong>${this._escapeHtml(attrs.friendly_name || x)}</strong><span class="small">Color y animación de esta luz</span></summary>${rgbSupported ? `<label>Color de alarma <input type="color" data-light-siren-color="${this._escapeHtml(x)}" value="${hex}" ${readonly ? 'disabled' : ''}></label>` : '<p class="small">Esta luz no anuncia control de color RGB.</p>'}<label>Efecto de alarma<select data-light-siren-mode="${this._escapeHtml(x)}" ${readonly ? 'disabled' : ''}><option value="none" ${flash === 'none' ? 'selected' : ''}>Color fijo</option>${breathing ? `<option value="breathing" ${flash === 'breathing' ? 'selected' : ''}>Respiración media</option><option value="breathing_slow" ${flash === 'breathing_slow' ? 'selected' : ''}>Respiración lenta</option><option value="breathing_fast" ${flash === 'breathing_fast' ? 'selected' : ''}>Respiración rápida</option>` : ''}<option value="gentle" ${flash === 'gentle' ? 'selected' : ''}>Destello suave</option></select></label><p class="small">Al desarmar, Argus restaura el estado anterior que Home Assistant haya proporcionado.</p></details>`;
+            return `<details class="light-siren-settings" data-light-output="${this._escapeHtml(x)}"><summary><strong>${this._escapeHtml(attrs.friendly_name || x)}</strong><span class="small">${isEnLight ? 'Color and animation for this light' : 'Color y animación de esta luz'}</span></summary>${rgbSupported ? `<label>${isEnLight ? 'Alarm color' : 'Color de alarma'} <input type="color" data-light-siren-color="${this._escapeHtml(x)}" value="${hex}" ${readonly ? 'disabled' : ''}></label>` : `<p class="small">${isEnLight ? 'This light does not report RGB color control.' : 'Esta luz no anuncia control de color RGB.'}</p>`}<label>${isEnLight ? 'Alarm effect' : 'Efecto de alarma'}<select data-light-siren-mode="${this._escapeHtml(x)}" ${readonly ? 'disabled' : ''}><option value="none" ${flash === 'none' ? 'selected' : ''}>${isEnLight ? 'Solid color' : 'Color fijo'}</option>${breathing ? `<option value="breathing" ${flash === 'breathing' ? 'selected' : ''}>${isEnLight ? 'Medium breathing' : 'Respiración media'}</option><option value="breathing_slow" ${flash === 'breathing_slow' ? 'selected' : ''}>${isEnLight ? 'Slow breathing' : 'Respiración lenta'}</option><option value="breathing_fast" ${flash === 'breathing_fast' ? 'selected' : ''}>${isEnLight ? 'Fast breathing' : 'Respiración rápida'}</option>` : ''}<option value="gentle" ${flash === 'gentle' ? 'selected' : ''}>${isEnLight ? 'Gentle flash' : 'Destello suave'}</option></select></label><p class="small">${isEnLight ? 'When disarming, Argus restores the previous state reported by Home Assistant.' : 'Al desarmar, Argus restaura el estado anterior que Home Assistant haya proporcionado.'}</p></details>`;
           }).join('')}
           ${sirens.map(id => {
+            const isEnOut = this._getCurrentLangCode() === 'en';
             const attrs = this._hass?.states?.[id]?.attributes || {};
             const tone = id.startsWith('siren.');
             const options = tone ? attrs.available_tones : [];
             if (!Array.isArray(options) || !options.length) return '';
             const selected = tone ? cfg.siren_settings?.[id]?.tone : cfg.light_siren_settings?.[id]?.effect;
-            return `<label class="zone-field">${tone ? 'Tono' : 'Efecto'} · ${this._escapeHtml(attrs.friendly_name || id)}<select data-output-mode="${this._escapeHtml(id)}" data-output-kind="${tone ? 'tone' : 'effect'}" ${readonly ? 'disabled' : ''}><option value="">Predeterminado del dispositivo</option>${options.map(option => `<option value="${this._escapeHtml(String(option))}" ${String(selected) === String(option) ? 'selected' : ''}>${this._escapeHtml(String(option))}</option>`).join('')}</select></label>`;
+            return `<label class="zone-field">${tone ? (isEnOut ? 'Tone' : 'Tono') : (isEnOut ? 'Effect' : 'Efecto')} · ${this._escapeHtml(attrs.friendly_name || id)}<select data-output-mode="${this._escapeHtml(id)}" data-output-kind="${tone ? 'tone' : 'effect'}" ${readonly ? 'disabled' : ''}><option value="">${isEnOut ? 'Device default' : 'Predeterminado del dispositivo'}</option>${options.map(option => `<option value="${this._escapeHtml(String(option))}" ${String(selected) === String(option) ? 'selected' : ''}>${this._escapeHtml(String(option))}</option>`).join('')}</select></label>`;
           }).join('')}
-          ${readonly ? '' : `<button class="ghost" data-open-selector="alarm_device" style="margin-top:12px; width:100%; justify-content:center; font-size:12px">＋ Agregar dispositivos y paneles compatibles</button>`}
+          ${readonly ? '' : `<button class="ghost" data-open-selector="alarm_device" style="margin-top:12px; width:100%; justify-content:center; font-size:12px">${this._getCurrentLangCode() === 'en' ? '＋ Add compatible devices & panels' : '＋ Agregar dispositivos y paneles compatibles'}</button>`}
         </div>
       </div>
       <div id="mode-voice-slot"></div>
@@ -3768,25 +3785,26 @@ class ArgusPanel extends HTMLElement {
 
   _renderModeZoneSummary(container: HTMLElement | null) {
     if (!container) return;
+    const isEn = this._getCurrentLangCode() === 'en';
     if (this._ui?.zones_enabled === false) {
       const cfg = this._currentModeConfig();
-      container.innerHTML = `<div class="mode-section-title">Sensores</div><p class="small">Sensores asignados a este modo, incluidos los conservados de tu configuración anterior.</p><div class="mode-sensor-grid">${(cfg.sensors || []).map(id => this._chip(id, 'sensor')).join('') || '<div class="mode-sensor-none">Ninguno seleccionado</div>'}</div><p class="small">Puertas, ventanas, movimiento, humo, gas, garaje y otros sensores publicados en Home Assistant. Los sensores numéricos e informativos conservan su estado; seleccionarlos no crea una regla de alarma por umbral.</p>${this._isAdmin ? '<button type="button" class="ghost" data-add-mode-sensors>＋ Agregar sensores</button>' : ''}`;
+      container.innerHTML = `<div class="mode-section-title">${isEn ? 'Sensors' : 'Sensores'}</div><p class="small">${isEn ? 'Sensors assigned to this mode, including those preserved from your previous configuration.' : 'Sensores asignados a este modo, incluidos los conservados de tu configuración anterior.'}</p><div class="mode-sensor-grid">${(cfg.sensors || []).map(id => this._chip(id, 'sensor')).join('') || `<div class="mode-sensor-none">${isEn ? 'None selected' : 'Ninguno seleccionado'}</div>`}</div><p class="small">${isEn ? 'Doors, windows, motion, smoke, gas, garage and other sensors exposed in Home Assistant. Numeric and informational sensors preserve their state; selecting them does not create a threshold alarm rule.' : 'Puertas, ventanas, movimiento, humo, gas, garaje y otros sensores publicados en Home Assistant. Los sensores numéricos e informativos conservan su estado; seleccionarlos no crea una regla de alarma por umbral.'}</p>${this._isAdmin ? `<button type="button" class="ghost" data-add-mode-sensors>${isEn ? '＋ Add sensors' : '＋ Agregar sensores'}</button>` : ''}`;
       container.querySelector('[data-add-mode-sensors]')?.addEventListener('click', () => this._openModal('sensor'));
       container.querySelectorAll('[data-remove]').forEach(btn => btn.addEventListener('click', () => this._removeChip(btn.dataset.remove)));
       container.querySelectorAll('[data-edit-sensor-delay]').forEach(btn => btn.addEventListener('click', () => this._openSensorDelayModal(btn.dataset.editSensorDelay)));
       return;
     }
     if (!this._zonesLoaded) {
-      container.innerHTML = '<div class="mode-section-title">🛡️ Zonas asignadas</div><p class="small">Cargando zonas…</p>';
+      container.innerHTML = `<div class="mode-section-title">${isEn ? '🛡️ Assigned zones' : '🛡️ Zonas asignadas'}</div><p class="small">${isEn ? 'Loading zones…' : 'Cargando zonas…'}</p>`;
       this._loadZones();
       return;
     }
     const assigned = (this._zonesEnabled ? this._zoneList : []).filter((zone: any) => zone.enabled !== false && (zone.modes || []).includes(this._mode));
     const orphanSensors = (this._currentModeConfig().sensors || []).filter((id: string) => !this._zoneList.some((zone: any) => zone.entity_ids?.includes(id)));
-    container.innerHTML = `<div class="mode-section-title">🛡️ Zonas asignadas a este modo</div>${assigned.length
-      ? `<div class="mode-zone-summary-items${assigned.length > 1 ? ' is-scrollable' : ''}">${assigned.map((zone: any) => `<div class="mode-zone-assigned"><strong>Zona ${this._escapeHtml(zone.number)}</strong><span>${this._escapeHtml(zone.area || zone.name)} · ${(zone.entity_ids || []).length} sensor${(zone.entity_ids || []).length === 1 ? '' : 'es'}</span></div>`).join('')}</div>`
-      : `<p class="small">${this._zonesEnabled ? 'No hay zonas asignadas a este modo. Configúralas en la pestaña Zonas.' : 'Zonas desactivadas. Se conservan los sensores configurados por modo. Puedes activarlas en la pestaña Zonas.'}</p>`}`;
-    if (orphanSensors.length) container.insertAdjacentHTML('beforeend', `<div class="mode-section-title">Sensores activos sin zona</div><p class="small">Se mantienen protegidos. Abre una zona e importa los sensores del modo actual para revisar su asignación.</p><div class="mode-sensor-grid">${orphanSensors.map((id: string) => this._chip(id, 'sensor')).join('')}</div>`);
+    container.innerHTML = `<div class="mode-section-title">${isEn ? '🛡️ Zones assigned to this mode' : '🛡️ Zonas asignadas a este modo'}</div>${assigned.length
+      ? `<div class="mode-zone-summary-items${assigned.length > 1 ? ' is-scrollable' : ''}">${assigned.map((zone: any) => `<div class="mode-zone-assigned"><strong>${isEn ? 'Zone' : 'Zona'} ${this._escapeHtml(zone.number)}</strong><span>${this._escapeHtml(zone.area || zone.name)} · ${(zone.entity_ids || []).length} ${((zone.entity_ids || []).length === 1) ? 'sensor' : (isEn ? 'sensors' : 'sensores')}</span></div>`).join('')}</div>`
+      : `<p class="small">${this._zonesEnabled ? (isEn ? 'No zones assigned to this mode. Configure them in the Zones tab.' : 'No hay zonas asignadas a este modo. Configúralas en la pestaña Zonas.') : (isEn ? 'Zones disabled. Per-mode sensors are preserved. You can enable them in the Zones tab.' : 'Zonas desactivadas. Se conservan los sensores configurados por modo. Puedes activarlas en la pestaña Zonas.')}</p>`}`;
+    if (orphanSensors.length) container.insertAdjacentHTML('beforeend', `<div class="mode-section-title">${isEn ? 'Active sensors without a zone' : 'Sensores activos sin zona'}</div><p class="small">${isEn ? 'They remain protected. Open a zone and import sensors from the current mode to review their assignment.' : 'Se mantienen protegidos. Abre una zona e importa los sensores del modo actual para revisar su asignación.'}</p><div class="mode-sensor-grid">${orphanSensors.map((id: string) => this._chip(id, 'sensor')).join('')}</div>`);
   }
 
   _guardZoneDraft(continueTo: () => void): boolean {
@@ -3846,7 +3864,8 @@ class ArgusPanel extends HTMLElement {
   }
 
   _renderZoneActivation(container: HTMLElement) {
-    container.insertAdjacentHTML('afterbegin', `<label class="zone-field"><span>Activar zonas</span><input type="checkbox" data-zones-enabled ${this._zonesEnabled ? 'checked' : ''} ${this._isAdmin ? '' : 'disabled'}></label><p class="zone-help">${this._zonesEnabled ? 'Las zonas guardadas determinan los sensores y condiciones de cada modo.' : 'Argus utiliza la configuración anterior de sensores por modo. Activa zonas para configurarlas aquí.'}</p>`);
+    const isEn = this._getCurrentLangCode() === 'en';
+    container.insertAdjacentHTML('afterbegin', `<label class="zone-field"><span>${isEn ? 'Enable zones' : 'Activar zonas'}</span><input type="checkbox" data-zones-enabled ${this._zonesEnabled ? 'checked' : ''} ${this._isAdmin ? '' : 'disabled'}></label><p class="zone-help">${this._zonesEnabled ? (isEn ? 'Saved zones determine the sensors and conditions for each mode.' : 'Las zonas guardadas determinan los sensores y condiciones de cada modo.') : (isEn ? 'Argus uses your previous per-mode sensor configuration. Enable zones to configure them here.' : 'Argus utiliza la configuración anterior de sensores por modo. Activa zonas para configurarlas aquí.')}</p>`);
     container.querySelector<HTMLInputElement>('[data-zones-enabled]')?.addEventListener('change', async (event) => {
       const input = event.target as HTMLInputElement;
       const enabled = input.checked;
@@ -3880,8 +3899,9 @@ class ArgusPanel extends HTMLElement {
     const previousSearch = container.querySelector<HTMLInputElement>('[data-zone-search]')?.value || '';
     const focusedSensor = (this.shadowRoot.activeElement as HTMLElement)?.dataset?.zoneSensor;
 
+    const isEn = this._getCurrentLangCode() === 'en';
     if (!this._zonesLoaded) {
-      container.innerHTML = '<div class="mode-section-title">🛡️ Zonas</div><p class="small">Cargando zonas…</p>';
+      container.innerHTML = `<div class="mode-section-title">${isEn ? '🛡️ Zones' : '🛡️ Zonas'}</div><p class="small">${isEn ? 'Loading zones…' : 'Cargando zonas…'}</p>`;
       this._loadZones();
       return;
     }
@@ -3907,48 +3927,51 @@ class ArgusPanel extends HTMLElement {
       device_class: this._hass?.states?.[id]?.attributes?.device_class,
     });
     const unassigned = legacySensors.filter((id: string) => !zones.some((zone: any) => zone.entity_ids?.includes(id)));
+    const modeNamesMap: Record<string, string> = isEn
+      ? { disarmed: 'Disarmed', home: 'Home', away: 'Away', night: 'Night' }
+      : { disarmed: 'Desarmado', home: 'En Casa', away: 'Ausente', night: 'Noche' };
     container.innerHTML = `
-      <div class="zone-editor-title">🛡️ Zonas</div>
-      <p class="zone-help">${zones.length} de 10 zonas · Máximo 10. Cada cristal conserva su número; personaliza el área y asígnale sensores y modos.</p>
-      <p class="zone-help">La condición y el retardo de cada sensor se comparten entre todos los modos elegidos para esa zona.</p>
-      ${unassigned.length ? `<p class="zone-help" style="color:#ffcc80">${unassigned.length} sensores anteriores siguen activos en este modo sin zona. Asígnalos antes de completar la migración.</p>` : ''}
-      ${this._zoneDecision ? `<div class="zone-decision"><strong>Hay cambios sin guardar.</strong><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><button class="primary" data-zone-decision="save">Guardar y continuar</button><button class="ghost" data-zone-decision="discard">Descartar y continuar</button><button class="ghost" data-zone-decision="stay">Seguir editando</button></div></div>` : ''}
+      <div class="zone-editor-title">${isEn ? '🛡️ Zones' : '🛡️ Zonas'}</div>
+      <p class="zone-help">${isEn ? `${zones.length} of 10 zones · Maximum 10. Each crystal keeps its number; customize the area and assign sensors and modes.` : `${zones.length} de 10 zonas · Máximo 10. Cada cristal conserva su número; personaliza el área y asígnale sensores y modos.`}</p>
+      <p class="zone-help">${isEn ? 'Each sensor condition and delay is shared across all modes selected for that zone.' : 'La condición y el retardo de cada sensor se comparten entre todos los modos elegidos para esa zona.'}</p>
+      ${unassigned.length ? `<p class="zone-help" style="color:#ffcc80">${isEn ? `${unassigned.length} previous sensors are still active in this mode without a zone. Assign them before completing migration.` : `${unassigned.length} sensores anteriores siguen activos en este modo sin zona. Asígnalos antes de completar la migración.`}</p>` : ''}
+      ${this._zoneDecision ? `<div class="zone-decision"><strong>${isEn ? 'You have unsaved changes.' : 'Hay cambios sin guardar.'}</strong><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><button class="primary" data-zone-decision="save">${isEn ? 'Save and continue' : 'Guardar y continuar'}</button><button class="ghost" data-zone-decision="discard">${isEn ? 'Discard and continue' : 'Descartar y continuar'}</button><button class="ghost" data-zone-decision="stay">${isEn ? 'Keep editing' : 'Seguir editando'}</button></div></div>` : ''}
       ${zones.map((zone: any) => `<div class="zone-item">
-        <button type="button" class="zone-toggle" data-zone-open="${this._escapeHtml(zone.id)}" aria-expanded="${zone.id === this._zoneOpenId}"><span>Zona ${zone.number} · ${this._escapeHtml(zone.area || 'Sin área')}</span><span>${zone.id === this._zoneOpenId ? '⌃' : '⌄'}</span></button>
+        <button type="button" class="zone-toggle" data-zone-open="${this._escapeHtml(zone.id)}" aria-expanded="${zone.id === this._zoneOpenId}"><span>${isEn ? 'Zone' : 'Zona'} ${zone.number} · ${this._escapeHtml(zone.area || (isEn ? 'No area' : 'Sin área'))}</span><span>${zone.id === this._zoneOpenId ? '⌃' : '⌄'}</span></button>
         ${zone.id === this._zoneOpenId && draft ? `<div class="zone-form">
-          <div class="zone-number-lock"><span>CRISTAL DE SEGURIDAD</span><strong>ZONA ${zone.number}</strong><small>El número de zona es fijo</small></div>
-          <label class="zone-field">Área personalizable<input data-zone-field="area" list="argus-zone-areas" value="${this._escapeHtml(draft.area || '')}" maxlength="80" placeholder="Ej. Cocina"></label>
+          <div class="zone-number-lock"><span>${isEn ? 'SECURITY CRYSTAL' : 'CRISTAL DE SEGURIDAD'}</span><strong>${isEn ? 'ZONE' : 'ZONA'} ${zone.number}</strong><small>${isEn ? 'Zone number is fixed' : 'El número de zona es fijo'}</small></div>
+          <label class="zone-field">${isEn ? 'Customizable area' : 'Área personalizable'}<input data-zone-field="area" list="argus-zone-areas" value="${this._escapeHtml(draft.area || '')}" maxlength="80" placeholder="${isEn ? 'e.g. Kitchen' : 'Ej. Cocina'}"></label>
           <datalist id="argus-zone-areas">${ownAreas.map((area: string) => `<option value="${this._escapeHtml(area)}"></option>`).join('')}</datalist>
-          <fieldset class="zone-mode-fieldset"><legend>Activar zona en</legend><div class="zone-mode-options">${['disarmed','home','away','night'].map((mode: string) => `<label class="zone-mode-chip"><input type="checkbox" data-zone-mode="${mode}" ${draft.modes?.includes(mode) ? 'checked' : ''}> ${({disarmed:'Desarmado',home:'En Casa',away:'Ausente',night:'Noche'} as any)[mode]}</label>`).join('')}</div></fieldset>
-          <label class="zone-field">Sensores de esta zona<input class="zone-sensor-search" type="search" data-zone-search placeholder="Buscar por nombre o entidad"></label>
+          <fieldset class="zone-mode-fieldset"><legend>${isEn ? 'Enable zone in' : 'Activar zona en'}</legend><div class="zone-mode-options">${['disarmed','home','away','night'].map((mode: string) => `<label class="zone-mode-chip"><input type="checkbox" data-zone-mode="${mode}" ${draft.modes?.includes(mode) ? 'checked' : ''}> ${modeNamesMap[mode]}</label>`).join('')}</div></fieldset>
+          <label class="zone-field">${isEn ? 'Sensors in this zone' : 'Sensores de esta zona'}<input class="zone-sensor-search" type="search" data-zone-search placeholder="${isEn ? 'Search by name or entity' : 'Buscar por nombre o entidad'}"></label>
           <div class="zone-sensor-list">${zoneEntities.map((entity: any) => {
             const assignedElsewhere = zones.find((other: any) => other.id !== draft.id && other.entity_ids?.includes(entity.entity_id));
             const checked = draft.entity_ids?.includes(entity.entity_id);
             const sourceModes = modeEntries.filter(([, config]: any) => (config?.sensors || []).includes(entity.entity_id));
-            const modeLabel = sourceModes.map(([key]) => ({disarmed:'Desarmado',home:'En Casa',away:'Ausente',night:'Noche'}[key] || key)).join(', ');
+            const modeLabel = sourceModes.map(([key]) => modeNamesMap[key] || key).join(', ');
             const settings = draft.sensor_settings?.[entity.entity_id] || this._zoneSettingForSensor(entity.entity_id);
             const deviceClass = String(entity.device_class || '').toLowerCase();
             const canMotion = ['motion', 'occupancy', 'presence', 'moving'].includes(deviceClass);
             const canDetect = ['smoke', 'gas', 'carbon_monoxide', 'heat', 'safety', 'problem', 'moisture'].includes(deviceClass);
             const conditions = [
-              ['open', 'Abrir / activar'], ['close', 'Cerrar'],
-              ...(canMotion ? [['motion', 'Movimiento']] : []),
-              ...(canDetect ? [['detected', `Detectar ${deviceClass}`]] : []),
+              ['open', isEn ? 'Open / trigger' : 'Abrir / activar'], ['close', isEn ? 'Close' : 'Cerrar'],
+              ...(canMotion ? [['motion', isEn ? 'Motion' : 'Movimiento']] : []),
+              ...(canDetect ? [['detected', `${isEn ? 'Detect' : 'Detectar'} ${deviceClass}`]] : []),
             ];
             const unit = settings.delay_unit === 'minutes' ? 'minutes' : 'seconds';
-            const waitingFor = settings.condition === 'close' ? 'cerrado' : 'abierto';
+            const waitingFor = settings.condition === 'close' ? (isEn ? 'closed' : 'cerrado') : (isEn ? 'open' : 'abierto');
             const delayValue = settings.delay ? (unit === 'minutes' ? Math.max(1, Math.round(settings.delay / 60)) : settings.delay) : 0;
-            return `<div class="zone-sensor-row" data-zone-sensor-row="${this._escapeHtml((entity.name || entity.entity_id).toLowerCase())} ${this._escapeHtml(entity.entity_id.toLowerCase())}"><label class="zone-sensor-heading"><input type="checkbox" data-zone-sensor="${this._escapeHtml(entity.entity_id)}" ${checked ? 'checked' : ''} ${assignedElsewhere || !this._isAdmin ? 'disabled' : ''}> <span><strong>${this._escapeHtml(entity.name || entity.entity_id)}</strong><small>${this._escapeHtml(entity.entity_id)} · ${this._escapeHtml(entity.state || '')}${modeLabel ? ' · Modos: ' + this._escapeHtml(modeLabel) : ''}</small></span></label>${assignedElsewhere ? `<small class="zone-assigned-note">Asignado a Zona ${assignedElsewhere.number}</small>` : ''}${checked ? `<div class="zone-sensor-settings">
-              <div class="zone-config-group"><span class="zone-config-title">Disparar cuando</span><div class="zone-option-group">${conditions.map(([value, label]) => `<button type="button" class="zone-choice ${settings.condition === value ? 'is-selected' : ''}" data-zone-condition="${this._escapeHtml(entity.entity_id)}" data-zone-value="${value}" aria-pressed="${settings.condition === value}">${label}</button>`).join('')}</div></div>
-              <div class="zone-config-group"><span class="zone-config-title">Tiempo de respuesta</span><div class="zone-option-group"><button type="button" class="zone-choice ${!settings.delay ? 'is-selected' : ''}" data-zone-delay-mode="instant" data-zone-delay-sensor="${this._escapeHtml(entity.entity_id)}" aria-pressed="${!settings.delay}">⚡ Instantáneo</button><button type="button" class="zone-choice ${settings.delay ? 'is-selected' : ''}" data-zone-delay-mode="wait" data-zone-delay-sensor="${this._escapeHtml(entity.entity_id)}" aria-pressed="${Boolean(settings.delay)}">⏱ Con espera de ${waitingFor}</button></div>
-              ${settings.delay ? `<label class="zone-delay-field">Esperar con el sensor ${waitingFor} durante <input type="number" data-zone-delay="${this._escapeHtml(entity.entity_id)}" min="1" max="${unit === 'minutes' ? 60 : 3600}" value="${delayValue}" inputmode="numeric"><span class="zone-unit-group"><button type="button" class="zone-unit ${unit === 'seconds' ? 'is-selected' : ''}" data-zone-delay-unit="seconds" data-zone-delay-sensor="${this._escapeHtml(entity.entity_id)}">segundos</button><button type="button" class="zone-unit ${unit === 'minutes' ? 'is-selected' : ''}" data-zone-delay-unit="minutes" data-zone-delay-sensor="${this._escapeHtml(entity.entity_id)}">minutos</button></span></label>` : ''}</div>
-              <p class="zone-sensor-hint">Al cerrar el sensor, Argus cancela una espera de apertura; una alarma ya disparada permanece activa hasta desarmarla manualmente.</p>
+            return `<div class="zone-sensor-row" data-zone-sensor-row="${this._escapeHtml((entity.name || entity.entity_id).toLowerCase())} ${this._escapeHtml(entity.entity_id.toLowerCase())}"><label class="zone-sensor-heading"><input type="checkbox" data-zone-sensor="${this._escapeHtml(entity.entity_id)}" ${checked ? 'checked' : ''} ${assignedElsewhere || !this._isAdmin ? 'disabled' : ''}> <span><strong>${this._escapeHtml(entity.name || entity.entity_id)}</strong><small>${this._escapeHtml(entity.entity_id)} · ${this._escapeHtml(entity.state || '')}${modeLabel ? ` · ${isEn ? 'Modes' : 'Modos'}: ` + this._escapeHtml(modeLabel) : ''}</small></span></label>${assignedElsewhere ? `<small class="zone-assigned-note">${isEn ? 'Assigned to Zone' : 'Asignado a Zona'} ${assignedElsewhere.number}</small>` : ''}${checked ? `<div class="zone-sensor-settings">
+              <div class="zone-config-group"><span class="zone-config-title">${isEn ? 'Trigger when' : 'Disparar cuando'}</span><div class="zone-option-group">${conditions.map(([value, label]) => `<button type="button" class="zone-choice ${settings.condition === value ? 'is-selected' : ''}" data-zone-condition="${this._escapeHtml(entity.entity_id)}" data-zone-value="${value}" aria-pressed="${settings.condition === value}">${label}</button>`).join('')}</div></div>
+              <div class="zone-config-group"><span class="zone-config-title">${isEn ? 'Response time' : 'Tiempo de respuesta'}</span><div class="zone-option-group"><button type="button" class="zone-choice ${!settings.delay ? 'is-selected' : ''}" data-zone-delay-mode="instant" data-zone-delay-sensor="${this._escapeHtml(entity.entity_id)}" aria-pressed="${!settings.delay}">${isEn ? '⚡ Instant' : '⚡ Instantáneo'}</button><button type="button" class="zone-choice ${settings.delay ? 'is-selected' : ''}" data-zone-delay-mode="wait" data-zone-delay-sensor="${this._escapeHtml(entity.entity_id)}" aria-pressed="${Boolean(settings.delay)}">${isEn ? `⏱ Wait (${waitingFor})` : `⏱ Con espera de ${waitingFor}`}</button></div>
+              ${settings.delay ? `<label class="zone-delay-field">${isEn ? `Wait while sensor is ${waitingFor} for` : `Esperar con el sensor ${waitingFor} durante`} <input type="number" data-zone-delay="${this._escapeHtml(entity.entity_id)}" min="1" max="${unit === 'minutes' ? 60 : 3600}" value="${delayValue}" inputmode="numeric"><span class="zone-unit-group"><button type="button" class="zone-unit ${unit === 'seconds' ? 'is-selected' : ''}" data-zone-delay-unit="seconds" data-zone-delay-sensor="${this._escapeHtml(entity.entity_id)}">${isEn ? 'seconds' : 'segundos'}</button><button type="button" class="zone-unit ${unit === 'minutes' ? 'is-selected' : ''}" data-zone-delay-unit="minutes" data-zone-delay-sensor="${this._escapeHtml(entity.entity_id)}">${isEn ? 'minutes' : 'minutos'}</button></span></label>` : ''}</div>
+              <p class="zone-sensor-hint">${isEn ? 'Closing the sensor cancels an open-sensor delay; an already triggered alarm remains active until manually disarmed.' : 'Al cerrar el sensor, Argus cancela una espera de apertura; una alarma ya disparada permanece activa hasta desarmarla manualmente.'}</p>
             </div>` : ''}</div>`;
           }).join('')}</div>
-          ${this._isAdmin ? '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="primary" data-zone-save>Guardar zona</button><button type="button" class="ghost" data-zone-delete>Eliminar zona</button></div>' : ''}
+          ${this._isAdmin ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="primary" data-zone-save>${isEn ? 'Save zone' : 'Guardar zona'}</button><button type="button" class="ghost" data-zone-delete>${isEn ? 'Delete zone' : 'Eliminar zona'}</button></div>` : ''}
         </div>` : ''}
       </div>`).join('')}
-      ${this._isAdmin && zones.length < 10 ? '<button type="button" class="ghost" data-zone-add>＋ Agregar zona</button>' : ''}
+      ${this._isAdmin && zones.length < 10 ? `<button type="button" class="ghost" data-zone-add>${isEn ? '＋ Add zone' : '＋ Agregar zona'}</button>` : ''}
       <div class="zone-status small" role="status" style="margin-top:9px"></div>`;
     this._renderZoneActivation(container);
     container.querySelectorAll<HTMLElement>('[data-zone-open]').forEach(button => button.addEventListener('click', () => {
@@ -4046,16 +4069,17 @@ class ArgusPanel extends HTMLElement {
   }
 
   _renderVoiceSettings(container: HTMLElement) {
+    const isEnVoice = this._getCurrentLangCode() === 'en';
     const details = document.createElement('section');
     details.className = 'mode-section-card argus-mode-voice-card';
     details.style.cssText = 'border-radius:18px;padding:16px;box-sizing:border-box';
-    details.innerHTML = `<h3>Voz de Argus · Configuración general</h3><div class="argus-voice-body small" style="padding-top:12px">Configura la voz una sola vez para todos los modos.</div>`;
+    details.innerHTML = `<h3>${isEnVoice ? 'Argus Voice · General settings' : 'Voz de Argus · Configuración general'}</h3><div class="argus-voice-body small" style="padding-top:12px">${isEnVoice ? 'Configure voice once for all modes.' : 'Configura la voz una sola vez para todos los modos.'}</div>`;
     const voiceSlot = container.querySelector('#mode-voice-slot');
     (voiceSlot || container).append(details);
     const loadVoice = async () => {
       if ((details as any).__voiceLoaded) return;
       const body = details.querySelector('.argus-voice-body') as HTMLElement;
-      body.textContent = 'Cargando…';
+      body.textContent = isEnVoice ? 'Loading…' : 'Cargando…';
       try {
         const data = await this._send('argus/get_voice_config', {entry_id: this._zoneEntryId()});
         if (!details.isConnected) return;
@@ -4084,8 +4108,8 @@ class ArgusPanel extends HTMLElement {
             })),
           ];
           return rows.length
-            ? rows.map((item: any) => `<label style="display:flex;gap:8px;align-items:center;margin:7px 0"><input type="checkbox" data-voice-player="${this._escapeHtml(item.entity_id)}" ${selected.has(item.entity_id) ? 'checked' : ''} ${locked(playersKey)}> <span>${this._escapeHtml(item.name)}<small style="display:block;opacity:.72">${this._escapeHtml(item.entity_id)}${item.available === false ? ' · Sin estado actual o ya no disponible' : ''}</small></span></label>`).join('')
-            : '<p class="small" style="margin:4px 0">Home Assistant no entregó entidades de reproductor. Configura la integración y vuelve a actualizar.</p>';
+            ? rows.map((item: any) => `<label style="display:flex;gap:8px;align-items:center;margin:7px 0"><input type="checkbox" data-voice-player="${this._escapeHtml(item.entity_id)}" ${selected.has(item.entity_id) ? 'checked' : ''} ${locked(playersKey)}> <span>${this._escapeHtml(item.name)}<small style="display:block;opacity:.72">${this._escapeHtml(item.entity_id)}${item.available === false ? (isEnVoice ? ' · No current state or unavailable' : ' · Sin estado actual o ya no disponible') : ''}</small></span></label>`).join('')
+            : `<p class="small" style="margin:4px 0">${isEnVoice ? 'Home Assistant did not return any media player entities. Configure the integration and refresh again.' : 'Home Assistant no entregó entidades de reproductor. Configura la integración y vuelve a actualizar.'}</p>`;
         };
         const locked = (_key: string) => '';
         const messageFields = [
@@ -4178,27 +4202,27 @@ class ArgusPanel extends HTMLElement {
             .replace(/\{([a-z_]+)\}/gi, (_match: string, name: string) => this._escapeHtml(previewValues[name] || `{${name}}`));
         };
         const zonePreview = assignedZones.length
-          ? `<div class="argus-voice-zone-list">${assignedZones.map((zone: any) => `<section class="argus-voice-zone"><strong>Zona ${this._escapeHtml(zone.number)}${zone.area ? ` · ${this._escapeHtml(zone.area)}` : ' · Sin área'}</strong><ul>${(zone.sensors || []).map((sensor: any) => `<li class="argus-voice-sensor-row" data-voice-zone-sensor="${this._escapeHtml(sensor.entity_id)}" data-fallback-state="${this._escapeHtml(sensor.state || 'unknown')}"><span class="argus-voice-state-dot" aria-hidden="true"></span><span class="argus-voice-sensor-name">${this._escapeHtml(sensor.name)}</span><span class="argus-voice-sensor-state">${this._voiceZoneStateLabel(sensor.state)}</span></li>`).join('') || '<li>Sin sensores asignados</li>'}</ul></section>`).join('')}</div>`
-          : '<p class="small">No hay zonas activas. Argus utiliza los sensores configurados en cada modo.</p>';
+          ? `<div class="argus-voice-zone-list">${assignedZones.map((zone: any) => `<section class="argus-voice-zone"><strong>${isEnVoice ? 'Zone' : 'Zona'} ${this._escapeHtml(zone.number)}${zone.area ? ` · ${this._escapeHtml(zone.area)}` : (isEnVoice ? ' · No area' : ' · Sin área')}</strong><ul>${(zone.sensors || []).map((sensor: any) => `<li class="argus-voice-sensor-row" data-voice-zone-sensor="${this._escapeHtml(sensor.entity_id)}" data-fallback-state="${this._escapeHtml(sensor.state || 'unknown')}"><span class="argus-voice-state-dot" aria-hidden="true"></span><span class="argus-voice-sensor-name">${this._escapeHtml(sensor.name)}</span><span class="argus-voice-sensor-state">${this._voiceZoneStateLabel(sensor.state)}</span></li>`).join('') || `<li>${isEnVoice ? 'No sensors assigned' : 'Sin sensores asignados'}</li>`}</ul></section>`).join('')}</div>`
+          : `<p class="small">${isEnVoice ? 'No active zones. Argus uses the sensors configured for each mode.' : 'No hay zonas activas. Argus utiliza los sensores configurados en cada modo.'}</p>`;
         body.innerHTML = `
-          ${data.imported_existing_settings ? '<p class="argus-voice-import-note">Se importó tu configuración de voz anterior. Desde ahora puedes editarla aquí sin perder los mensajes y reproductores que ya tenías.</p>' : ''}
-          <section class="argus-voice-zone-preview mode-section-card"><strong>🛡️ Zonas configuradas · Todos los modos</strong><p class="small">Configuración única para todos los modos. En cada acción, Argus menciona solo los sensores asignados al modo que estás utilizando. Estado actual: <span class="argus-voice-open-key"><i></i> Abierto</span> · <span class="argus-voice-closed-key"><i></i> Cerrado</span></p>${zonePreview}</section>
-          <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-voice="${enabledKey}" ${values[enabledKey] ? 'checked' : ''} ${locked(enabledKey)}> Activar avisos de voz</label>
-          <label style="display:block;margin-top:12px">Motor TTS
+          ${data.imported_existing_settings ? `<p class="argus-voice-import-note">${isEnVoice ? 'Your previous voice configuration was imported. You can edit it here without losing your existing messages and players.' : 'Se importó tu configuración de voz anterior. Desde ahora puedes editarla aquí sin perder los mensajes y reproductores que ya tenías.'}</p>` : ''}
+          <section class="argus-voice-zone-preview mode-section-card"><strong>${isEnVoice ? '🛡️ Configured zones · All modes' : '🛡️ Zonas configuradas · Todos los modos'}</strong><p class="small">${isEnVoice ? 'Single configuration for all modes. On each action, Argus only mentions sensors assigned to the active mode. Current state:' : 'Configuración única para todos los modos. En cada acción, Argus menciona solo los sensores asignados al modo que estás utilizando. Estado actual:'} <span class="argus-voice-open-key"><i></i> ${isEnVoice ? 'Open' : 'Abierto'}</span> · <span class="argus-voice-closed-key"><i></i> ${isEnVoice ? 'Closed' : 'Cerrado'}</span></p>${zonePreview}</section>
+          <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-voice="${enabledKey}" ${values[enabledKey] ? 'checked' : ''} ${locked(enabledKey)}> ${isEnVoice ? 'Enable voice announcements' : 'Activar avisos de voz'}</label>
+          <label style="display:block;margin-top:12px">${isEnVoice ? 'TTS Engine' : 'Motor TTS'}
             <select class="glass-control" data-voice="${ttsKey}" ${locked(ttsKey)} style="display:block;width:100%;margin-top:5px;border-radius:12px">
-              <option value="">${(data.tts_entities || []).length ? 'Seleccionar motor disponible en Home Assistant' : 'No hay motores TTS disponibles en Home Assistant'}</option>
+              <option value="">${(data.tts_entities || []).length ? (isEnVoice ? 'Select available engine in Home Assistant' : 'Seleccionar motor disponible en Home Assistant') : (isEnVoice ? 'No TTS engines available in Home Assistant' : 'No hay motores TTS disponibles en Home Assistant')}</option>
               ${(data.tts_entities || []).map((item: any) => `<option value="${this._escapeHtml(item.entity_id)}" ${item.entity_id === values[ttsKey] ? 'selected' : ''}>${this._escapeHtml(item.name)}</option>`).join('')}
             </select>
           </label>
-          <fieldset style="border:1px solid rgba(255,255,255,.15);border-radius:12px;margin:12px 0;padding:10px"><legend>Reproductores · hasta 5</legend>
-            <p class="small">Elige hasta cinco; Argus anunciará en todos al mismo tiempo. <span id="argus-player-count">${selected.size} de 5 seleccionados</span></p>
-            <p class="small">Google Cast, Alexa Media y Apple TV/AirPlay aparecen cuando Home Assistant los expone como reproductores. JACK también debe estar expuesto como una entidad <code>media_player</code>.</p>
-            <button type="button" id="argus-refresh-players" class="secondary" style="margin:4px 0 8px">↻ Actualizar reproductores de Home Assistant</button>
+          <fieldset style="border:1px solid rgba(255,255,255,.15);border-radius:12px;margin:12px 0;padding:10px"><legend>${isEnVoice ? 'Media players · up to 5' : 'Reproductores · hasta 5'}</legend>
+            <p class="small">${isEnVoice ? 'Choose up to five; Argus will announce on all of them at once.' : 'Elige hasta cinco; Argus anunciará en todos al mismo tiempo.'} <span id="argus-player-count">${selected.size} ${isEnVoice ? 'of 5 selected' : 'de 5 seleccionados'}</span></p>
+            <p class="small">${isEnVoice ? 'Google Cast, Alexa Media, and Apple TV/AirPlay appear when Home Assistant exposes them as media players. JACK must also be exposed as a' : 'Google Cast, Alexa Media y Apple TV/AirPlay aparecen cuando Home Assistant los expone como reproductores. JACK también debe estar expuesto como una entidad'} <code>media_player</code>${isEnVoice ? ' entity.' : '.'}</p>
+            <button type="button" id="argus-refresh-players" class="secondary" style="margin:4px 0 8px">${isEnVoice ? '↻ Refresh Home Assistant media players' : '↻ Actualizar reproductores de Home Assistant'}</button>
             <div id="argus-player-list" style="max-height:190px;overflow:auto;overscroll-behavior-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch">
               ${playerRows(data.media_players || [])}
             </div>
           </fieldset>
-          <details><summary style="cursor:pointer">Mensajes generales de voz</summary>
+          <details><summary style="cursor:pointer">${isEnVoice ? 'General voice messages' : 'Mensajes generales de voz'}</summary>
           <p class="small">Cada mensaje se usa solo en la situación que indica su título. En los avisos que mencionan sensores, escribe solo tu frase: Argus añade automáticamente el conteo y los nombres de las zonas, sus áreas y sus sensores según las zonas asignadas a ${this._escapeHtml(modeName)}. No hace falta escribir esos nombres. Los avisos de inicio, cierre y finalización se usan durante el armado en espera, si está activado; los avisos de alarma se usan cuando la alarma está activa. Cambiar el texto no modifica el funcionamiento del armado.</p>
             ${messageFields.map(([key, label, description]) => {
               const rule = messageRules[key];
@@ -4224,14 +4248,14 @@ class ArgusPanel extends HTMLElement {
                 </div></article>`;
             }).join('')}
           </details>
-          ${this._isAdmin ? '<button type="button" class="primary" id="argus-save-voice" style="margin-top:12px">Guardar voz</button>' : ''}
+          ${this._isAdmin ? `<button type="button" class="primary" id="argus-save-voice" style="margin-top:12px">${isEnVoice ? 'Save voice' : 'Guardar voz'}</button>` : ''}
           <span class="argus-voice-status" role="status" style="margin-left:10px"></span>`;
         this._updateVoiceZoneStatuses();
         const updatePlayerCount = () => {
           const checks = [...body.querySelectorAll<HTMLInputElement>('[data-voice-player]')];
           const count = checks.filter(input => input.checked).length;
           const label = body.querySelector('#argus-player-count');
-          if (label) label.textContent = `${count} de 5 seleccionados`;
+          if (label) label.textContent = `${count} ${isEnVoice ? 'of 5 selected' : 'de 5 seleccionados'}`;
           checks.forEach(input => { if (!input.checked) input.disabled = yaml.has(playersKey) || count >= 5; });
         };
         const bindPlayerInputs = () => {
@@ -4272,7 +4296,7 @@ class ArgusPanel extends HTMLElement {
             status.textContent = `No se pudo actualizar la lista: ${err.message || err}`;
           } finally {
             button.disabled = false;
-            button.textContent = '↻ Actualizar reproductores de Home Assistant';
+            button.textContent = isEnVoice ? '↻ Refresh Home Assistant media players' : '↻ Actualizar reproductores de Home Assistant';
           }
         });
         body.querySelectorAll<HTMLInputElement>('[data-rule-all]').forEach(input => {
@@ -4500,8 +4524,8 @@ class ArgusPanel extends HTMLElement {
       const notifStatus = this.shadowRoot.getElementById('sos-notif-status');
       if (notifStatus) {
         notifStatus.textContent = this._notifTargets.length
-          ? `✓ ${this._notifTargets.length} destino(s) guardado(s) para avisos SOS y eventos críticos.`
-          : 'No hay teléfonos seleccionados; Argus no enviará avisos push hasta que agregues uno.';
+          ? this._getCurrentLangCode() === 'en' ? `✓ ${this._notifTargets.length} target(s) saved for SOS alerts and critical events.` : `✓ ${this._notifTargets.length} destino(s) guardado(s) para avisos SOS y eventos críticos.`
+          : this._getCurrentLangCode() === 'en' ? 'No phones selected; Argus will not send push alerts until you add one.' : 'No hay teléfonos seleccionados; Argus no enviará avisos push hasta que agregues uno.';
         notifStatus.className = this._notifTargets.length ? 'status ok' : 'status';
       }
       this._modeDraftBaselines.set(this._modeDraftKey(), JSON.stringify(this._captureModeDraftState()));
@@ -4675,7 +4699,7 @@ class ArgusPanel extends HTMLElement {
       const label = (entityId && this._hass?.states?.[entityId]?.attributes?.friendly_name)
         || t.replace(/^entity:notify\./, '').replace(/^notify\./, '').replace(/_/g, ' ');
       return `<span class="notif-chip" style="color:#ffffff !important;font-weight:700;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.18);">🔔 ${this._escapeHtml(label)}${canRemove ? ` <button type="button" data-notif-remove="${this._escapeHtml(t)}" aria-label="Quitar ${this._escapeHtml(label)}" style="color:#ffffff;opacity:0.85;cursor:pointer;margin-left:4px;font-weight:bold;">✕</button>` : ''}</span>`;
-    }).join('') || `<span class="small" style="opacity:.8">${canRemove ? 'No hay teléfonos o servicios seleccionados todavía.' : 'No hay destinos de notificación configurados.'}</span>`;
+    }).join('') || `<span class="small" style="opacity:.8">${canRemove ? (this._getCurrentLangCode() === 'en' ? 'No phones or services selected yet.' : 'No hay teléfonos o servicios seleccionados todavía.') : (this._getCurrentLangCode() === 'en' ? 'No notification targets configured.' : 'No hay destinos de notificación configurados.')}</span>`;
     el.querySelectorAll('[data-notif-remove]').forEach(btn =>
       btn.addEventListener('click', () => {
         this._notifTargets = this._notifTargets.filter(x => x !== btn.dataset.notifRemove);
@@ -5668,7 +5692,7 @@ class ArgusPanel extends HTMLElement {
       return;
     }
 
-    if (!p1 && !await this._showArgusConfirmModal('¿Eliminar el PIN de armado?', { confirmLabel: 'Eliminar PIN' })) return;
+    if (!p1 && !await this._showArgusConfirmModal(this._getCurrentLangCode() === 'en' ? 'Remove the arming PIN?' : '¿Eliminar el PIN de armado?', { confirmLabel: 'Eliminar PIN' })) return;
 
     try {
       await this._send('argus/update_master_pin', { pin: p1, confirm_pin: p2, current_pin: pinCurrent });
@@ -6288,9 +6312,10 @@ class ArgusPanel extends HTMLElement {
           </div>
         </label>`;
       };
+      const isEnGroup = this._getCurrentLangCode() === 'en';
       list.innerHTML = [...groups.entries()].map(([name, entries]) => entries.length === 1
         ? renderItem(entries[0])
-        : `<details class="mode-section-card" style="padding:12px"><summary>${this._escapeHtml(name)} · ${entries.length} funciones disponibles</summary>${entries.map(renderItem).join('')}</details>`
+        : `<details class="mode-section-card" style="padding:12px"><summary>${this._escapeHtml(name)} · ${entries.length} ${isEnGroup ? 'available features' : 'funciones disponibles'}</summary>${entries.map(renderItem).join('')}</details>`
       ).join('') || `<div class="small" style="padding:10px">${this._t('no_results')}</div>`;
     }
 
@@ -6349,7 +6374,7 @@ class ArgusPanel extends HTMLElement {
       if (alarmActive || live.state === 'arming' || live.state === 'pending' || live.state.startsWith('armed_')) {
         await this._showArgusConfirmModal(
           alarmActive
-            ? 'Detén la alarma y desarma Argus antes de seleccionar un modo.'
+            ? this._getCurrentLangCode() === 'en' ? 'Stop the alarm and disarm Argus before selecting a mode.' : 'Detén la alarma y desarma Argus antes de seleccionar un modo.'
             : 'Primero desarma Argus para poder cambiar de modo.',
           { confirmLabel: 'OK' }
         );
@@ -6742,11 +6767,11 @@ class ArgusPanel extends HTMLElement {
           </select>
         </div>
 
-        <label class="setting-label" for="dropdown-clock-select">Formato de hora</label>
-        <select id="dropdown-clock-select" class="glass-control" aria-label="Formato de hora" style="width:100%;margin-bottom:12px">
-          <option value="auto" ${this._getClockFormat() === 'auto' ? 'selected' : ''}>Automático · Home Assistant</option>
-          <option value="12h" ${this._getClockFormat() === '12h' ? 'selected' : ''}>12 horas · AM / PM</option>
-          <option value="24h" ${this._getClockFormat() === '24h' ? 'selected' : ''}>24 horas</option>
+        <label class="setting-label" for="dropdown-clock-select">${this._getCurrentLangCode() === 'en' ? 'Time format' : 'Formato de hora'}</label>
+        <select id="dropdown-clock-select" class="glass-control" aria-label="${this._getCurrentLangCode() === 'en' ? 'Time format' : 'Formato de hora'}" style="width:100%;margin-bottom:12px">
+          <option value="auto" ${this._getClockFormat() === 'auto' ? 'selected' : ''}>${this._getCurrentLangCode() === 'en' ? 'Automatic · Home Assistant' : 'Automático · Home Assistant'}</option>
+          <option value="12h" ${this._getClockFormat() === '12h' ? 'selected' : ''}>${this._getCurrentLangCode() === 'en' ? '12-hour · AM / PM' : '12 horas · AM / PM'}</option>
+          <option value="24h" ${this._getClockFormat() === '24h' ? 'selected' : ''}>${this._getCurrentLangCode() === 'en' ? '24-hour' : '24 horas'}</option>
         </select>
         <!-- Appearance & Contrast Selector -->
         <div style="display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px;">
@@ -6757,10 +6782,10 @@ class ArgusPanel extends HTMLElement {
           </select>
         </div>
 
-        <label for="dropdown-visual-select">Modo de efectos</label>
+        <label for="dropdown-visual-select">${this._getCurrentLangCode() === 'en' ? 'Effects mode' : 'Modo de efectos'}</label>
         <select id="dropdown-visual-select" class="glass-control">
-          <option value="3d" ${!this.classList.contains('argus-perf-essential') ? 'selected' : ''}>Efectos 3D</option>
-          <option value="lite" ${this.classList.contains('argus-perf-essential') ? 'selected' : ''}>Modo Lite (solo CSS)</option>
+          <option value="3d" ${!this.classList.contains('argus-perf-essential') ? 'selected' : ''}>${this._getCurrentLangCode() === 'en' ? '3D Effects' : 'Efectos 3D'}</option>
+          <option value="lite" ${this.classList.contains('argus-perf-essential') ? 'selected' : ''}>${this._getCurrentLangCode() === 'en' ? 'Lite mode (CSS only)' : 'Modo Lite (solo CSS)'}</option>
         </select>
 
         <!-- Interaction / Gesture Selector (WCAG 2.5.1) -->
@@ -6796,10 +6821,10 @@ class ArgusPanel extends HTMLElement {
               </div>
               <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
                 ${hasAccessPin ? `
-                <button id="btn-dropdown-change-access-pin" class="profile-btn" aria-label="Cambiar PIN de perfil">${this._t('change_btn') || 'Cambiar'}</button>
-                <button id="btn-dropdown-remove-access-pin" class="profile-btn danger" aria-label="Eliminar PIN de perfil">${this._t('remove_btn') || 'Eliminar'}</button>
+                <button id="btn-dropdown-change-access-pin" class="profile-btn" aria-label="${this._getCurrentLangCode() === 'en' ? 'Change profile PIN' : 'Cambiar PIN de perfil'}">${this._t('change_btn') || 'Cambiar'}</button>
+                <button id="btn-dropdown-remove-access-pin" class="profile-btn danger" aria-label="${this._getCurrentLangCode() === 'en' ? 'Remove profile PIN' : 'Eliminar PIN de perfil'}">${this._t('remove_btn') || 'Eliminar'}</button>
                 ` : `
-                <button id="btn-dropdown-set-access-pin" class="profile-btn primary" aria-label="Configurar PIN de perfil">⚙️ ${this._t('configure_btn') || 'Configurar'}</button>
+                <button id="btn-dropdown-set-access-pin" class="profile-btn primary" aria-label="${this._getCurrentLangCode() === 'en' ? 'Configure profile PIN' : 'Configurar PIN de perfil'}">⚙️ ${this._t('configure_btn') || 'Configurar'}</button>
                 `}
               </div>
             </div>
@@ -6823,10 +6848,10 @@ class ArgusPanel extends HTMLElement {
               </div>
               <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
                 ${hasMasterPin ? `
-                <button id="btn-dropdown-change-master-pin" class="profile-btn" aria-label="Cambiar PIN de armado">${this._t('change_btn') || 'Cambiar'}</button>
-                <button id="btn-dropdown-remove-master-pin" class="profile-btn danger" aria-label="Eliminar PIN de armado">${this._t('remove_btn') || 'Eliminar'}</button>
+                <button id="btn-dropdown-change-master-pin" class="profile-btn" aria-label="${this._getCurrentLangCode() === 'en' ? 'Change arming PIN' : 'Cambiar PIN de armado'}">${this._t('change_btn') || 'Cambiar'}</button>
+                <button id="btn-dropdown-remove-master-pin" class="profile-btn danger" aria-label="${this._getCurrentLangCode() === 'en' ? 'Remove arming PIN' : 'Eliminar PIN de armado'}">${this._t('remove_btn') || 'Eliminar'}</button>
                 ` : `
-                <button id="btn-dropdown-set-master-pin" class="profile-btn primary" aria-label="Configurar PIN de armado">⚙️ ${this._t('configure_btn') || 'Configurar'}</button>
+                <button id="btn-dropdown-set-master-pin" class="profile-btn primary" aria-label="${this._getCurrentLangCode() === 'en' ? 'Configure arming PIN' : 'Configurar PIN de armado'}">⚙️ ${this._t('configure_btn') || 'Configurar'}</button>
                 `}
               </div>
             </div>
@@ -6836,10 +6861,10 @@ class ArgusPanel extends HTMLElement {
         ` : ''}
 
         <div style="display:flex;flex-direction:column;gap:5px;margin-bottom:10px;">
-          <label for="dropdown-shield-select" style="font-size:11.5px;font-weight:700;opacity:.85;">✧ Emblema de seguridad</label>
-          <select id="dropdown-shield-select" class="glass-control" aria-label="Emblema de seguridad" style="width:100%;height:38px;border-radius:10px;padding:0 12px;font-size:12.5px;font-weight:700;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,0.22);color:#f1f5f9;outline:none;cursor:pointer;">
-            <option value="core" ${this._getProfileShieldStyle() === 'core' ? 'selected' : ''}>Núcleo de seguridad · Predeterminado</option>
-            <option value="argus" ${this._getProfileShieldStyle() === 'argus' ? 'selected' : ''}>Emblema Argus</option>
+          <label for="dropdown-shield-select" style="font-size:11.5px;font-weight:700;opacity:.85;">${this._getCurrentLangCode() === 'en' ? '✧ Security emblem' : '✧ Emblema de seguridad'}</label>
+          <select id="dropdown-shield-select" class="glass-control" aria-label="${this._getCurrentLangCode() === 'en' ? 'Security emblem' : 'Emblema de seguridad'}" style="width:100%;height:38px;border-radius:10px;padding:0 12px;font-size:12.5px;font-weight:700;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,0.22);color:#f1f5f9;outline:none;cursor:pointer;">
+            <option value="core" ${this._getProfileShieldStyle() === 'core' ? 'selected' : ''}>${this._getCurrentLangCode() === 'en' ? 'Security core · Default' : 'Núcleo de seguridad · Predeterminado'}</option>
+            <option value="argus" ${this._getProfileShieldStyle() === 'argus' ? 'selected' : ''}>${this._getCurrentLangCode() === 'en' ? 'Argus emblem' : 'Emblema Argus'}</option>
           </select>
         </div>
 
@@ -6847,13 +6872,13 @@ class ArgusPanel extends HTMLElement {
         <div class="profile-card-tile" style="margin-top: 4px;">
           <div style="display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; gap: 3px;">
             <span style="font-size: 11px; font-weight: 750; color: #94a3b8; white-space: nowrap; text-transform: uppercase; letter-spacing: 0.04em;">🏡 ${this._t('home_name_lbl') || 'Nombre del Hogar'}</span>
-            <span id="dropdown-home-name" style="font-size: 14px; font-weight: 850; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; display: block;" title="${this._escapeHtml(this._homeName || 'Mi Casa')}">${this._escapeHtml(this._homeName || 'Mi Casa')}</span>
+            <span id="dropdown-home-name" style="font-size: 14px; font-weight: 850; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; display: block;" title="${this._escapeHtml(this._homeName || (this._getCurrentLangCode() === 'en' ? 'My Home' : 'Mi Casa'))}">${this._escapeHtml(this._homeName || (this._getCurrentLangCode() === 'en' ? 'My Home' : 'Mi Casa'))}</span>
           </div>
-          <button id="btn-dropdown-edit-home-name" class="profile-btn" aria-label="Cambiar nombre de la casa" style="min-height: 36px; padding: 7px 16px;">✏️ ${this._t('change_btn') || 'Cambiar'}</button>
+          <button id="btn-dropdown-edit-home-name" class="profile-btn" aria-label="${this._getCurrentLangCode() === 'en' ? 'Change home name' : 'Cambiar nombre de la casa'}" style="min-height: 36px; padding: 7px 16px;">✏️ ${this._t('change_btn') || 'Cambiar'}</button>
         </div>
 
         <!-- Switch user button -->
-        <button id="btn-dropdown-switch-user" class="profile-btn" aria-label="Cambiar perfil de usuario" style="width: 100% !important; min-height: 42px; padding: 8px 14px; border-radius: 12px; font-size: 13px; font-weight: 800; margin-top: 8px; background: rgba(255,255,255,0.06) !important; border: 1px solid rgba(255,255,255,0.15) !important;">
+        <button id="btn-dropdown-switch-user" class="profile-btn" aria-label="${this._getCurrentLangCode() === 'en' ? 'Switch user profile' : 'Cambiar perfil de usuario'}" style="width: 100% !important; min-height: 42px; padding: 8px 14px; border-radius: 12px; font-size: 13px; font-weight: 800; margin-top: 8px; background: rgba(255,255,255,0.06) !important; border: 1px solid rgba(255,255,255,0.15) !important;">
           ${this._t('switch_profile_btn') || '👤 Cambiar de Perfil'}
         </button>
 
@@ -6912,8 +6937,11 @@ class ArgusPanel extends HTMLElement {
     // Language dropdown change listener
     const langSelect = dropdown.querySelector('#dropdown-lang-select');
     if (langSelect) {
-      langSelect.addEventListener('change', (e) => {
-        this._setLanguage(e.target.value);
+      langSelect.addEventListener('change', async (e) => {
+        const wasOpen = profileDialog?.isOpen?.();
+        if (wasOpen) profileDialog.close();
+        await this._setLanguage((e.target as HTMLSelectElement).value);
+        if (wasOpen) setTimeout(() => this.shadowRoot?.querySelector<HTMLElement>('.hero-profile-pill')?.click(), 80);
       });
     }
 
@@ -6993,12 +7021,12 @@ class ArgusPanel extends HTMLElement {
       if (newPin === null) return;
       const confirmedPin = await this._showArgusInputModal({
         title: 'Confirmar nuevo PIN de armado',
-        label: 'Repite el nuevo PIN. Para eliminarlo, déjalo vacío también.',
+        label: this._getCurrentLangCode() === 'en' ? 'Repeat the new PIN. Leave it empty to remove it too.' : 'Repite el nuevo PIN. Para eliminarlo, déjalo vacío también.',
         type: 'password', numeric: true,
       });
       if (confirmedPin === null) return;
       if (newPin !== confirmedPin) {
-        await this._showArgusConfirmModal('Los nuevos PIN no coinciden. No se realizó ningún cambio.', { confirmLabel: 'OK' });
+        await this._showArgusConfirmModal(this._getCurrentLangCode() === 'en' ? 'The new PINs do not match. No changes were made.' : 'Los nuevos PIN no coinciden. No se realizó ningún cambio.', { confirmLabel: 'OK' });
         return;
       }
       if (!newPin && !await this._showArgusConfirmModal('¿Eliminar el PIN de armado? Se comprobará el PIN actual antes de eliminarlo.', { confirmLabel: 'Eliminar PIN' })) return;
@@ -7080,12 +7108,12 @@ class ArgusPanel extends HTMLElement {
       if (newPin === null) return;
       const confirmedPin = await this._showArgusInputModal({
         title: 'Confirmar nuevo PIN de armado',
-        label: 'Repite el nuevo PIN. Para eliminarlo, déjalo vacío también.',
+        label: this._getCurrentLangCode() === 'en' ? 'Repeat the new PIN. Leave it empty to remove it too.' : 'Repite el nuevo PIN. Para eliminarlo, déjalo vacío también.',
         type: 'password', numeric: true,
       });
       if (confirmedPin === null) return;
       if (newPin !== confirmedPin) {
-        await this._showArgusConfirmModal('Los nuevos PIN no coinciden. No se realizó ningún cambio.', { confirmLabel: 'OK' });
+        await this._showArgusConfirmModal(this._getCurrentLangCode() === 'en' ? 'The new PINs do not match. No changes were made.' : 'Los nuevos PIN no coinciden. No se realizó ningún cambio.', { confirmLabel: 'OK' });
         return;
       }
       if (!newPin && !await this._showArgusConfirmModal('¿Eliminar el PIN de armado? Se comprobará el PIN actual antes de eliminarlo.', { confirmLabel: 'Eliminar PIN' })) return;
@@ -7199,8 +7227,8 @@ class ArgusPanel extends HTMLElement {
       overlay.innerHTML = `
         <div class="argus-bootstrap-card liquid-glass argus-first-run-card" style="max-width:420px">
           <div class="argus-first-run-thank-icon">✓</div>
-          <h1 style="margin-bottom:10px;font-weight:850">Gracias por usar Argus Home Hub</h1>
-          <p style="margin:0">Tu sistema está listo y protegido.</p>
+          <h1 style="margin-bottom:10px;font-weight:850">${this._getCurrentLangCode() === 'en' ? 'Thank you for using Argus Home Hub' : 'Gracias por usar Argus Home Hub'}</h1>
+          <p style="margin:0">${this._getCurrentLangCode() === 'en' ? 'Your system is ready and protected.' : 'Tu sistema está listo y protegido.'}</p>
         </div>
       `;
       setTimeout(() => {
@@ -7331,7 +7359,7 @@ class ArgusPanel extends HTMLElement {
               type: 'password'
             });
             if (!password) {
-              if (restoreStatus) restoreStatus.textContent = 'Restauración cancelada.';
+              if (restoreStatus) restoreStatus.textContent = this._getCurrentLangCode() === 'en' ? 'Restore cancelled.' : 'Restauración cancelada.';
               return;
             }
             try {
@@ -7341,7 +7369,7 @@ class ArgusPanel extends HTMLElement {
               const plain = await crypto.subtle.decrypt({name:'AES-GCM',iv}, key, this._base64ToBytes(config.data));
               config = JSON.parse(new TextDecoder().decode(plain));
             } catch (_) {
-              throw new Error('Contraseña de copia de seguridad incorrecta.');
+              throw new Error(this._getCurrentLangCode() === 'en' ? 'Incorrect backup password.' : 'Contraseña de copia de seguridad incorrecta.');
             }
           }
 
@@ -7351,7 +7379,7 @@ class ArgusPanel extends HTMLElement {
 
           await this._send('argus/restore_config', { config });
 
-          if (restoreStatus) restoreStatus.textContent = '✅ Copia de seguridad restaurada con éxito.';
+          if (restoreStatus) restoreStatus.textContent = this._getCurrentLangCode() === 'en' ? '✅ Backup restored successfully.' : '✅ Copia de seguridad restaurada con éxito.';
           finishFirstRun();
         } catch (err) {
           if (restoreStatus) restoreStatus.textContent = '❌ Error al restaurar: ' + (err.message || err);

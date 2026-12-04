@@ -132,76 +132,79 @@ export function ContextSensorChecks({ panel, entryId, zones, zone, online, state
     }
     return row.state || "Estado desconocido";
   };
+  const argusLang = typeof window !== 'undefined' ? (window as any)._argusLang : undefined;
+  const isEn = argusLang === 'en' || (!argusLang && String(panel?._hass?.language || '').toLowerCase().startsWith('en'));
+  const bi = (es: string, en: string) => (isEn ? en : es);
   const name = (id: string) => entity(id)?.attributes?.friendly_name || id;
-  const zoneName = (item?: typeof zone) => item ? `Zona ${item.number ?? ''}${item.area ? ' · ' + item.area : ''}` : 'Todas las zonas';
+  const zoneName = (item?: typeof zone) => item ? `${bi('Zona', 'Zone')} ${item.number ?? ''}${item.area ? ' · ' + item.area : ''}` : bi('Todas las zonas', 'All zones');
   const unavailable = (id: string) => !entity(id) || ['unknown', 'unavailable', 'offline'].includes(entity(id).state);
-  const connectionLabel = (row: Diagnosis) => unavailable(row.entity_id) || row.availability === 'unavailable' ? 'Sin conexión' : 'Disponible';
+  const connectionLabel = (row: Diagnosis) => unavailable(row.entity_id) || row.availability === 'unavailable' ? bi('Sin conexión', 'Offline') : bi('Disponible', 'Available');
   const batteryLabel = (row: Diagnosis) => {
-    if (row.battery !== null) return `${row.battery_low ? 'Batería baja' : 'Batería'} · ${row.battery}%`;
-    if (row.battery_low === true) return 'Batería baja · porcentaje no informado';
-    if (row.battery_low === false) return 'Batería en estado normal · porcentaje no informado';
-    return 'Batería: sin datos en Home Assistant';
+    if (row.battery !== null) return `${row.battery_low ? bi('Batería baja', 'Low battery') : bi('Batería', 'Battery')} · ${row.battery}%`;
+    if (row.battery_low === true) return bi('Batería baja · porcentaje no informado', 'Low battery · percentage not reported');
+    if (row.battery_low === false) return bi('Batería en estado normal · porcentaje no informado', 'Battery normal · percentage not reported');
+    return bi('Batería: sin datos en Home Assistant', 'Battery: no data in Home Assistant');
   };
   const openedSince = (row: Diagnosis) => {
     const current = entity(row.entity_id);
     if (row.state !== 'on' || !CONTACT_CLASSES.includes(current?.attributes?.device_class)) return null;
     const changed = row.last_changed || current?.last_changed;
-    const formatted = changed && formatContextTimestamp(changed, panel._hass?.language || 'es', panel._hass?.config?.time_zone);
-    return formatted ? `Abierto desde ${formatted} · continúa abierto` : 'Abierto · hora de apertura no disponible';
+    const formatted = changed && formatContextTimestamp(changed, panel._hass?.language || (isEn ? 'en' : 'es'), panel._hass?.config?.time_zone);
+    return formatted ? `${bi('Abierto desde', 'Open since')} ${formatted} · ${bi('continúa abierto', 'still open')}` : bi('Abierto · hora de apertura no disponible', 'Open · opening time unavailable');
   };
   const disabled = busy || !online || !subscribed;
   const current = session?.current_sensor;
   const currentClass = current && entity(current)?.attributes?.device_class;
-  const instruction = session?.step_phase === 'close' ? 'Apertura detectada. Ahora cierra el contacto.'
-    : session?.step_phase === 'verified' ? 'Sensor comprobado.'
-    : currentClass === 'motion' || currentClass === 'occupancy' ? 'Camina frente al sensor de movimiento.'
-    : currentClass === 'vibration' ? 'Activa el sensor de vibración.'
-    : 'Abre el contacto y vuelve a cerrarlo.';
+  const instruction = session?.step_phase === 'close' ? bi('Apertura detectada. Ahora cierra el contacto.', 'Opening detected. Now close the contact.')
+    : session?.step_phase === 'verified' ? bi('Sensor comprobado.', 'Sensor verified.')
+    : currentClass === 'motion' || currentClass === 'occupancy' ? bi('Camina frente al sensor de movimiento.', 'Walk in front of the motion sensor.')
+    : currentClass === 'vibration' ? bi('Activa el sensor de vibración.', 'Trigger the vibration sensor.')
+    : bi('Abre el contacto y vuelve a cerrarlo.', 'Open the contact and close it again.');
   return <div className="context-tools" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-    {!online && <small role="status">Conexión perdida. Esperando confirmación del servidor.</small>}
+    {!online && <small role="status">{bi('Conexión perdida. Esperando confirmación del servidor.', 'Connection lost. Waiting for server confirmation.')}</small>}
     {error && <small role="alert">{error}</small>}
-    {choose && connectionError && <small role="alert">No se pudo conectar la sesión de prueba: {connectionError}</small>}
+    {choose && connectionError && <small role="alert">{bi('No se pudo conectar la sesión de prueba', 'Could not connect test session')}: {connectionError}</small>}
     {diagnostic && <div aria-live="polite">
-      <strong>Sensores · {scopeLabel || zoneName(zone)}</strong>
-      <p className="small">Estados recibidos de Home Assistant.</p>
-      {rows && <small role="status">{scopedRows?.length || 0} sensores en esta selección.</small>}
-      {!rows && !error && online && <div>Consultando sensores…</div>}
-      {rows && scopedRows?.length === 0 && <p role="status">No hay entidades configuradas en esta zona.</p>}
-      {rows && scopedRows?.length !== 0 && scopedRows?.every(row => row.category === 'informational') && <p role="status">Solo hay datos informativos en esta selección. No hay contactos ni detectores de seguridad que permitan confirmar abierto o cerrado.</p>}
+      <strong>{bi('Sensores', 'Sensors')} · {scopeLabel || zoneName(zone)}</strong>
+      <p className="small">{bi('Estados recibidos de Home Assistant.', 'States received from Home Assistant.')}</p>
+      {rows && <small role="status">{scopedRows?.length || 0} {bi('sensores en esta selección.', 'sensors in this selection.')}</small>}
+      {!rows && !error && online && <div>{bi('Consultando sensores…', 'Querying sensors…')}</div>}
+      {rows && scopedRows?.length === 0 && <p role="status">{bi('No hay entidades configuradas en esta zona.', 'No entities configured in this zone.')}</p>}
+      {rows && scopedRows?.length !== 0 && scopedRows?.every(row => row.category === 'informational') && <p role="status">{bi('Solo hay datos informativos en esta selección. No hay contactos ni detectores de seguridad que permitan confirmar abierto o cerrado.', 'Only informational data in this selection. No security contacts or detectors to confirm open or closed.')}</p>}
       {rows && scopedRows?.map(row => (
         <div className="context-sensor-row" key={row.entity_id}>
           <strong>{name(row.entity_id)}</strong>
           <small>{zones.filter(item => item.entity_ids?.includes(row.entity_id)).map(zoneName).join(', ')}</small>
           <small className="context-sensor-status">{stateLabel(row)} · {connectionLabel(row)}</small>
           <small>{batteryLabel(row)}</small>
-          {openedSince(row) && <details><summary>Más información</summary><small>{openedSince(row)}</small></details>}
-          {row.category === 'informational' && <small>Esta entidad no es un contacto ni un detector; su estado no indica si la zona está abierta o cerrada.</small>}
-          {row.category === 'attention' && <small>Revisar batería.</small>}
+          {openedSince(row) && <details><summary>{bi('Más información', 'More info')}</summary><small>{openedSince(row)}</small></details>}
+          {row.category === 'informational' && <small>{bi('Esta entidad no es un contacto ni un detector; su estado no indica si la zona está abierta o cerrada.', 'This entity is not a contact or detector; its state does not indicate whether the zone is open or closed.')}</small>}
+          {row.category === 'attention' && <small>{bi('Revisar batería.', 'Check battery.')}</small>}
 
         </div>
       ))}
     </div>}
     {admin && choose && !session?.active && <div>
-      <strong>Prueba física · {zoneName(zone)}</strong>
-      <p>Comprobar los sensores en el lugar. Abre y cierra los contactos o activa los detectores durante la sesión.</p>
-      <p role="status">{compatible === undefined ? 'Consultando compatibilidad…' : compatible ? `${compatible} sensores disponibles para prueba física` : 'Esta zona no tiene sensores compatibles con prueba física.'}</p>
+      <strong>{bi('Prueba física', 'Physical test')} · {zoneName(zone)}</strong>
+      <p>{bi('Comprobar los sensores en el lugar. Abre y cierra los contactos o activa los detectores durante la sesión.', 'Check sensors on site. Open and close contacts or trigger detectors during the session.')}</p>
+      <p role="status">{compatible === undefined ? bi('Consultando compatibilidad…', 'Checking compatibility…') : compatible ? `${compatible} ${bi('sensores disponibles para prueba física', 'sensors available for physical test')}` : bi('Esta zona no tiene sensores compatibles con prueba física.', 'This zone has no sensors compatible with physical testing.')}</p>
       {Boolean(compatible) && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-        <button type="button" aria-pressed={mode === 'guided'} onClick={() => setMode('guided')}>Guiada</button>
-        <button type="button" aria-pressed={mode === 'free'} onClick={() => setMode('free')}>Libre</button>
+        <button type="button" aria-pressed={mode === 'guided'} onClick={() => setMode('guided')}>{bi('Guiada', 'Guided')}</button>
+        <button type="button" aria-pressed={mode === 'free'} onClick={() => setMode('free')}>{bi('Libre', 'Free')}</button>
       </div>}
-      {Boolean(compatible) && <p>Guiada: sigue cada paso. Libre: prueba los sensores en cualquier orden.</p>}
-      {!canStart && <p role="status">Desarma Argus y cancela cualquier armado pendiente antes de iniciar una prueba física.</p>}
-      {!subscribed && online && !connectionError && <p role="status">Conectando con la sesión de pruebas de Home Assistant…</p>}
-      {mode && compatible ? <p>Modalidad seleccionada: {mode === 'guided' ? 'Guiada' : 'Libre'}.</p> : null}
+      {Boolean(compatible) && <p>{bi('Guiada: sigue cada paso. Libre: prueba los sensores en cualquier orden.', 'Guided: follow each step. Free: test sensors in any order.')}</p>}
+      {!canStart && <p role="status">{bi('Desarma Argus y cancela cualquier armado pendiente antes de iniciar una prueba física.', 'Disarm Argus and cancel any pending arming before starting a physical test.')}</p>}
+      {!subscribed && online && !connectionError && <p role="status">{bi('Conectando con la sesión de pruebas de Home Assistant…', 'Connecting to Home Assistant test session…')}</p>}
+      {mode && compatible ? <p>{bi('Modalidad seleccionada', 'Selected mode')}: {mode === 'guided' ? bi('Guiada', 'Guided') : bi('Libre', 'Free')}.</p> : null}
       {Boolean(compatible) && <button type="button" disabled={disabled || !mode || !canStart}
-        onClick={() => void operate('start_walk_test', { mode, zone_id: zone?.id })}>{busy ? 'Iniciando prueba…' : 'Iniciar prueba'}</button>}
+        onClick={() => void operate('start_walk_test', { mode, zone_id: zone?.id })}>{busy ? bi('Iniciando prueba…', 'Starting test…') : bi('Iniciar prueba', 'Start test')}</button>}
     </div>}
     {admin && session?.all_sensors && <div>
-      <strong>{session.mode === 'guided' ? 'Prueba guiada' : 'Prueba libre'} · {zoneName(zones.find(item => item.id === session.zone_id))}</strong>
-      <div role="status">{session.tested_count} de {session.total_sensors} sensores comprobados.
-        {!session.active && (session.reason === 'expired' ? ' Sesión expirada.' : session.reason === 'cancelled' ? ' Sesión cancelada.' : session.tested_count === session.total_sensors ? ' Prueba completada.' : ' Resultado parcial.')}
+      <strong>{session.mode === 'guided' ? bi('Prueba guiada', 'Guided test') : bi('Prueba libre', 'Free test')} · {zoneName(zones.find(item => item.id === session.zone_id))}</strong>
+      <div role="status">{session.tested_count} {bi('de', 'of')} {session.total_sensors} {bi('sensores comprobados.', 'sensors verified.')}
+        {!session.active && (session.reason === 'expired' ? bi(' Sesión expirada.', ' Session expired.') : session.reason === 'cancelled' ? bi(' Sesión cancelada.', ' Session cancelled.') : session.tested_count === session.total_sensors ? bi(' Prueba completada.', ' Test completed.') : bi(' Resultado parcial.', ' Partial result.'))}
       </div>
-      {session.active && current && <div role="status"><strong>{name(current)}</strong><div>{unavailable(current) ? 'Sensor no disponible.' : instruction}</div></div>}
+      {session.active && current && <div role="status"><strong>{name(current)}</strong><div>{unavailable(current) ? bi('Sensor no disponible.', 'Sensor unavailable.') : instruction}</div></div>}
       {session.all_sensors.map(id => <div key={id} className="context-sensor-row">{name(id)} · {
         session.tested_sensors[id] ? 'Detectado' : session.skipped_sensors.includes(id) ? 'Omitido de la prueba'
           : unavailable(id) ? 'No disponible' : session.active ? 'Pendiente' : 'No comprobado'
