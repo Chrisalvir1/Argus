@@ -1175,6 +1175,7 @@ class ArgusPanel extends HTMLElement {
     this._configureEmergencyCall();
     this._updateHomeNameDisplay();
     this._renderUploadedFiles();
+    this._syncFloatingTopbar();
     const cur = this._manualLang || 'auto';
     const sel = this.shadowRoot.getElementById('dropdown-lang-select') as HTMLSelectElement | null;
     if (sel && sel.value !== cur) sel.value = cur;
@@ -1469,6 +1470,7 @@ class ArgusPanel extends HTMLElement {
     this._initContrastMode();
     this._initGestureMode();
     this._startClock();
+    this._initFloatingTopbar();
     
     // Safety check: If we think we are in fullscreen, but the browser is not, and we are not a kiosk, reset it.
     // This prevents the 'X' button getting stuck when returning to a cached component state.
@@ -1564,7 +1566,132 @@ class ArgusPanel extends HTMLElement {
       });
     }
   }
+  _initFloatingTopbar() {
+    if (this._topbarCleanup) return;
+    const onScrollOrResize = () => this._syncFloatingTopbar();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => this._syncFloatingTopbar()) : null;
+    ro?.observe(this);
+    window.addEventListener('resize', onScrollOrResize, { passive: true });
+    window.addEventListener('scroll', onScrollOrResize, { passive: true, capture: true });
+    this._topbarCleanup = () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', onScrollOrResize);
+      window.removeEventListener('scroll', onScrollOrResize, { capture: true });
+    };
+    requestAnimationFrame(() => this._syncFloatingTopbar());
+  }
+
+  _syncFloatingTopbar() {
+    const topbar = this.shadowRoot?.querySelector('.hero.argus-floating-topbar') as HTMLElement | null;
+    if (!topbar) return;
+    const rect = this.getBoundingClientRect();
+    if (!rect.width) return;
+    if (this._haHeaderBottom == null && rect.top >= 0 && rect.top <= 120) {
+      this._haHeaderBottom = Math.round(rect.top);
+    }
+    const isFullscreen = this.classList.contains('fullscreen-active');
+    const minTop = isFullscreen ? 10 : Math.max(10, (this._haHeaderBottom ?? (rect.top > 0 ? Math.round(rect.top) : 0)) + 10);
+    const top = Math.max(minTop, Math.round(rect.top) + 10);
+    const pad = window.innerWidth <= 750 ? 10 : 24;
+    const width = Math.min(1400, Math.max(240, Math.round(rect.width) - pad * 2));
+    const left = Math.round(rect.left + (rect.width - width) / 2);
+    const height = Math.round(topbar.getBoundingClientRect().height || 58);
+    this.style.setProperty('--argus-topbar-top', `${top}px`);
+    this.style.setProperty('--argus-topbar-left', `${left}px`);
+    this.style.setProperty('--argus-topbar-width', `${width}px`);
+    this.style.setProperty('--argus-topbar-offset', `${height + pad + 10}px`);
+  }
+
+  _enhanceGlassSelects(root: ParentNode | null) {
+    if (!root) return;
+    root.querySelectorAll<HTMLSelectElement>('select.glass-control').forEach((select) => {
+      if (select.dataset.glassEnhanced === '1') return;
+      select.dataset.glassEnhanced = '1';
+      const wrapper = document.createElement('div');
+      wrapper.className = 'argus-glass-select';
+      if (select.style.marginTop) wrapper.style.marginTop = select.style.marginTop;
+      if (select.style.flex) wrapper.style.flex = select.style.flex;
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.className = 'argus-glass-select-trigger';
+      trigger.disabled = select.disabled;
+      if (select.getAttribute('aria-label')) trigger.setAttribute('aria-label', select.getAttribute('aria-label')!);
+      const labelSpan = document.createElement('span');
+      labelSpan.className = 'argus-glass-select-label';
+      const caret = document.createElement('span');
+      caret.className = 'argus-glass-select-caret';
+      caret.setAttribute('aria-hidden', 'true');
+      caret.textContent = '▾';
+      trigger.append(labelSpan, caret);
+      const menu = document.createElement('div');
+      menu.className = 'argus-glass-select-menu';
+      menu.setAttribute('role', 'listbox');
+      const rebuild = () => {
+        const selectedOption = select.options[select.selectedIndex] || select.options[0];
+        labelSpan.textContent = selectedOption?.textContent || '';
+        trigger.disabled = select.disabled;
+        menu.innerHTML = '';
+        Array.from(select.options).forEach((opt) => {
+          const item = document.createElement('button');
+          item.type = 'button';
+          item.className = 'argus-glass-select-option';
+          item.setAttribute('role', 'option');
+          item.setAttribute('aria-selected', String(opt.value === select.value));
+          item.disabled = opt.disabled;
+          const text = document.createElement('span');
+          text.textContent = opt.textContent || '';
+          const check = document.createElement('span');
+          check.setAttribute('aria-hidden', 'true');
+          check.textContent = opt.value === select.value ? '✓' : '';
+          item.append(text, check);
+          item.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            if (select.disabled || opt.disabled) return;
+            select.value = opt.value;
+            wrapper.classList.remove('is-open');
+            trigger.setAttribute('aria-expanded', 'false');
+            rebuild();
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+          });
+          menu.append(item);
+        });
+      };
+      trigger.setAttribute('aria-haspopup', 'listbox');
+      trigger.setAttribute('aria-expanded', 'false');
+      trigger.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        if (select.disabled) return;
+        const willOpen = !wrapper.classList.contains('is-open');
+        this.shadowRoot?.querySelectorAll('.argus-glass-select.is-open').forEach((el) => {
+          el.classList.remove('is-open');
+          el.querySelector('.argus-glass-select-trigger')?.setAttribute('aria-expanded', 'false');
+        });
+        if (willOpen) {
+          rebuild();
+          wrapper.classList.add('is-open');
+          trigger.setAttribute('aria-expanded', 'true');
+        }
+      });
+      select.addEventListener('change', rebuild);
+      select.parentNode?.insertBefore(wrapper, select);
+      select.style.display = 'none';
+      wrapper.append(trigger, menu, select);
+      rebuild();
+    });
+    if (!this._glassSelectDocBound) {
+      this._glassSelectDocBound = true;
+      document.addEventListener('click', () => {
+        this.shadowRoot?.querySelectorAll('.argus-glass-select.is-open').forEach((el) => {
+          el.classList.remove('is-open');
+          el.querySelector('.argus-glass-select-trigger')?.setAttribute('aria-expanded', 'false');
+        });
+      });
+    }
+  }
+
   disconnectedCallback() {
+    this._topbarCleanup?.();
+    this._topbarCleanup = null;
     this._argusNightCleanup?.();
     this._argusNightCleanup = null;
     if (this._connStatusHandler) {
@@ -4289,6 +4416,7 @@ class ArgusPanel extends HTMLElement {
           ${this._isAdmin ? `<button type="button" class="primary" id="argus-save-voice" style="margin-top:12px">${isEnVoice ? 'Save voice' : 'Guardar voz'}</button>` : ''}
           <span class="argus-voice-status" role="status" style="margin-left:10px"></span>`;
         this._updateVoiceZoneStatuses();
+        this._enhanceGlassSelects(body);
         const updatePlayerCount = () => {
           const checks = [...body.querySelectorAll<HTMLInputElement>('[data-voice-player]')];
           const count = checks.filter(input => input.checked).length;
