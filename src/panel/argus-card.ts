@@ -51,6 +51,13 @@ const esc = v => String(v ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt
 
 // ── Card Visual Config Editor (Zero YAML) ──────────────────────────────────
 class ArgusCardEditor extends HTMLElement {
+  connectedCallback() {
+    if (Object.prototype.hasOwnProperty.call(this, 'hass')) {
+      const value = this.hass;
+      delete this.hass;
+      this.hass = value;
+    }
+  }
   setConfig(config) { this._config = config; }
   set hass(hass) { this._hass = hass; this._render(); }
   _render() {
@@ -220,6 +227,14 @@ class ArgusPanelCard extends HTMLElement {
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape' && this._fullscreen) this._exitFullscreen();
     });
+  }
+
+  connectedCallback() {
+    if (Object.prototype.hasOwnProperty.call(this, 'hass')) {
+      const value = this.hass;
+      delete this.hass;
+      this.hass = value;
+    }
   }
 
   set hass(hass) {

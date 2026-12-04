@@ -2383,6 +2383,7 @@ class ArgusPanel extends HTMLElement {
     };
     window.addEventListener('connection-status', this._connStatusHandler);
 
+    this._upgradeProperty('hass');
     this._ensureInitialized();
     this._initContrastMode();
     this._initGestureMode();
@@ -2565,6 +2566,14 @@ class ArgusPanel extends HTMLElement {
 
   _hideInitialCurtain() {
     return this._completeBootAndReveal();
+  }
+
+  _upgradeProperty(prop: string) {
+    if (Object.prototype.hasOwnProperty.call(this, prop)) {
+      const value = (this as any)[prop];
+      delete (this as any)[prop];
+      (this as any)[prop] = value;
+    }
   }
 
   _ensureInitialized() {
@@ -3340,11 +3349,8 @@ class ArgusPanel extends HTMLElement {
     this._initContrastMode();
     const bootstrapOverlay = this.shadowRoot.getElementById('bootstrap-overlay');
     if (bootstrapOverlay) {
-      if (this._currentProfile && !this._welcomeShownThisMount) {
-        bootstrapOverlay.style.display = 'flex';
-      } else {
-        bootstrapOverlay.style.display = 'none';
-      }
+      bootstrapOverlay.style.display = 'none';
+      bootstrapOverlay.innerHTML = '';
     }
     await this._loadActivityTimeline(dashboard.entry_id);
     this._panicOutputs = dashboard.ui?.panic_outputs || [];
@@ -8390,9 +8396,11 @@ class ArgusPanel extends HTMLElement {
       `;
       setTimeout(() => {
         overlay.style.display = 'none';
+        overlay.innerHTML = '';
+        this._welcomeShownThisMount = true;
         this._profileSelectedThisMount = true;
         this._load();
-      }, 1500);
+      }, 3000);
     };
     overlay.innerHTML = `
       <div class="argus-bootstrap-card liquid-glass argus-first-run-card" style="max-width:540px;width:92vw">
