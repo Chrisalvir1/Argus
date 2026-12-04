@@ -6972,6 +6972,8 @@ class ArgusPanel extends HTMLElement {
     // Switch profile:
     dropdown.querySelector('#btn-dropdown-switch-user')?.addEventListener('click', (e) => {
       e.stopPropagation();
+      profileDialog?.close?.();
+      dropdown.remove();
       this._switchProfile();
     });
 
