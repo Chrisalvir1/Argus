@@ -2425,6 +2425,10 @@
   white-space: nowrap;
 }
 @media (max-width: 750px) {
+  :host .wrap {
+    padding: 10px !important;
+    gap: 12px !important;
+  }
   :host .wrap,
   :host #w-instances {
     max-width: 100% !important;
@@ -2440,9 +2444,9 @@
     align-items: center !important;
     justify-content: space-between !important;
     text-align: left !important;
-    padding: 8px 12px !important;
-    min-height: 48px !important;
-    gap: 8px !important;
+    padding: 7px 10px !important;
+    min-height: 46px !important;
+    gap: 6px !important;
   }
   :host .hero.argus-floating-topbar .hero-left {
     width: auto !important;
@@ -2450,12 +2454,12 @@
     flex-direction: row !important;
     justify-content: flex-start !important;
     align-items: center !important;
-    gap: 8px !important;
+    gap: 6px !important;
     min-width: 0 !important;
   }
   :host .hero.argus-floating-topbar .hero-brand-logo {
-    width: 26px !important;
-    height: 26px !important;
+    width: 24px !important;
+    height: 24px !important;
     border-radius: 7px !important;
   }
   :host .hero.argus-floating-topbar h1 {
@@ -2472,21 +2476,21 @@
     flex-wrap: nowrap !important;
     align-items: center !important;
     justify-content: flex-end !important;
-    gap: 8px !important;
+    gap: 6px !important;
     margin: 0 !important;
   }
   :host .hero.argus-floating-topbar .hero-clock {
     width: auto !important;
     flex-direction: row !important;
     align-items: center !important;
-    padding: 0 8px 0 0 !important;
+    padding: 0 6px 0 0 !important;
     border-right: 1px solid rgba(255, 255, 255, 0.2) !important;
     gap: 0 !important;
   }
   :host .hero.argus-floating-topbar #hero-clock-time,
   :host .hero.argus-floating-topbar .hero-clock strong {
     width: auto !important;
-    font-size: 13px !important;
+    font-size: 12px !important;
     display: inline !important;
   }
   :host .hero.argus-floating-topbar #hero-clock-date,
@@ -2499,15 +2503,28 @@
   }
   :host .hero.argus-floating-topbar .hero-profile-pill {
     padding: 4px 8px !important;
-    min-height: 30px !important;
+    min-height: 28px !important;
     gap: 5px !important;
     font-size: 11px !important;
-    max-width: 134px !important;
+    width: auto !important;
+    max-width: none !important;
+    flex-shrink: 0 !important;
+  }
+  :host .hero.argus-floating-topbar .hero-profile-pill img,
+  :host .hero.argus-floating-topbar .hero-profile-pill .user-avatar {
+    width: 24px !important;
+    height: 24px !important;
+    font-size: 10px !important;
   }
   :host .hero.argus-floating-topbar .hero-profile-pill > div {
     min-width: 0 !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
+  }
+  :host .hero.argus-floating-topbar #hero-profile-name {
+    font-size: 11.5px !important;
+    max-width: none !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    white-space: nowrap !important;
   }
   :host #w-modes #mode-tabs,
   :host #mode-tabs,

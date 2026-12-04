@@ -6708,8 +6708,8 @@ class ArgusPanel extends HTMLElement {
       <div style="position: relative; display: flex; align-items: center; z-index: 10002;">
         <button type="button" class="hero-profile-pill glass liquid-glass" aria-controls="profile-dropdown" aria-expanded="false" style="appearance: none; color: inherit; font: inherit; border: 0; display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 7px; border-radius: 999px; cursor:pointer;">
           ${avatarHtml}
-          <div style="display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15;">
-            <span id="hero-profile-name" style="font-size: 12.5px; font-weight: 800; color: var(--v2066-text, #f7f9ff); max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${this._escapeHtml(prof.name)}</span>
+          <div style="display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; min-width: 0;">
+            <span id="hero-profile-name" style="font-size: 12.5px; font-weight: 800; color: var(--v2066-text, #f7f9ff); white-space: nowrap;">${this._escapeHtml(prof.name)}</span>
             <span id="hero-profile-role" style="font-size: 8.5px; opacity: 0.65; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;">${this._escapeHtml(roleLabel)}</span>
           </div>
           <span class="profile-chevron" style="font-size: 7.5px; opacity: 0.65; margin-left: 2px;">▼</span>
@@ -6722,20 +6722,22 @@ class ArgusPanel extends HTMLElement {
             ? `<img src="${this._escapeHtml(prof.picture)}" alt="${this._escapeHtml(prof.name)}" style="width: 48px; height: 48px; border-radius: 50%; object-fit: cover; border: 2px solid rgba(255,255,255,0.25); box-shadow: 0 4px 12px rgba(0,0,0,0.3); flex-shrink: 0;" />`
             : `<div class="user-avatar" style="width: 48px; height: 48px; border-radius: 50%; font-size: 14px; font-weight: 800; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.2); box-shadow: 0 4px 12px rgba(0,0,0,0.3); flex-shrink: 0;">${this._escapeHtml(prof.name.substring(0, 2).toUpperCase())}</div>`
           }
-          <div style="display: flex; flex-direction: column; flex-grow: 1; min-width: 0; align-items: flex-start;">
-            <span style="font-size: 10px; opacity: 0.65; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;">${this._t('profile_is_yours') || this._t('active_profile') || 'Perfil Activo'}</span>
-            <span style="font-size: 15px; font-weight: 850; color: var(--v2066-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; width: 100%; text-align: left;">${this._escapeHtml(prof.name)}</span>
-            <button id="btn-change-profile-picture" style="font-size: 11px; font-weight: 700; color: #34d399; text-decoration: none; display: flex; align-items: center; gap: 4px; margin-top: 3px; background: none; border: none; padding: 0; cursor: pointer;">
+          <div style="display: flex; flex-direction: column; flex-grow: 1; min-width: 0; align-items: flex-start; gap: 3px;">
+            <span style="font-size: 10px; opacity: 0.72; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #94a3b8;">${this._t('profile_is_yours') || this._t('active_profile') || 'Perfil Activo'}</span>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; width: 100%;">
+              <span style="font-size: 15px; font-weight: 850; color: #f8fafc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; text-align: left;">${this._escapeHtml(prof.name)}</span>
+              <span class="user-badge ${prof.role === 'admin' ? 'admin' : 'user'}" style="font-size: 9px; padding: 3px 8px; font-weight: 800; border-radius: 6px; flex-shrink: 0; text-transform: uppercase; letter-spacing: 0.04em;">${this._escapeHtml(roleLabel)}</span>
+            </div>
+            <button id="btn-change-profile-picture" style="font-size: 11px; font-weight: 700; color: #34d399; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; background: none; border: none; padding: 0; cursor: pointer;">
               👤 ${this._t('change_profile_picture') || 'Cambiar foto en Personas de HA ↗'}
             </button>
           </div>
-          <span class="user-badge ${prof.role === 'admin' ? 'admin' : 'user'}" style="font-size: 9px; padding: 4px 9px; font-weight: 800; border-radius: 6px; flex-shrink: 0; text-transform: uppercase; letter-spacing: 0.04em;">${this._escapeHtml(roleLabel)}</span>
         </div>
 
         <!-- Language Selector -->
         <div style="display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px;">
           <label style="font-size: 11.5px; font-weight: 700; opacity: 0.85; display: flex; align-items: center; gap: 6px;">${this._t('lang_selector_lbl') || '⚙️ Idioma / Language'}</label>
-          <select id="dropdown-lang-select" class="glass-control" style="width: 100%; height: 38px; border-radius: 10px; padding: 0 12px; font-size: 12.5px; font-weight: 700; background: rgba(255,255,255,0.06); border: 1px solid var(--v2066-border); color: var(--v2066-text); outline: none; cursor: pointer;">
+          <select id="dropdown-lang-select" class="glass-control" style="width: 100%; font-size: 12.5px; font-weight: 700; color: #f1f5f9; outline: none; cursor: pointer;">
             ${LANG_LIST.map(l => `<option value="${l.code}" ${l.code === curLang ? 'selected' : ''}>${l.flag} ${l.code === 'auto' ? (this._t('use_ha_language') || 'Automático (HA)') : l.label}</option>`).join('')}
           </select>
         </div>
@@ -6749,7 +6751,7 @@ class ArgusPanel extends HTMLElement {
         <!-- Appearance & Contrast Selector -->
         <div style="display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px;">
           <label style="font-size: 11.5px; font-weight: 700; opacity: 0.85; display: flex; align-items: center; gap: 6px;">${this._t('contrast_selector_lbl') || '👁️ Aspecto y Contraste'}</label>
-          <select id="dropdown-contrast-select" class="glass-control" aria-label="${this._t('contrast_selector_lbl') || 'Aspecto y Contraste'}" style="width: 100%; height: 38px; border-radius: 10px; padding: 0 12px; font-size: 12.5px; font-weight: 700; background: rgba(255,255,255,0.06); border: 1px solid var(--v2066-border); color: var(--v2066-text); outline: none; cursor: pointer;">
+          <select id="dropdown-contrast-select" class="glass-control" aria-label="${this._t('contrast_selector_lbl') || 'Aspecto y Contraste'}" style="width: 100%; height: 38px; border-radius: 10px; padding: 0 12px; font-size: 12.5px; font-weight: 700; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.22); color: #f1f5f9; outline: none; cursor: pointer;">
             <option value="standard" ${this._getProfileContrast() === 'standard' ? 'selected' : ''}>${this._t('contrast_standard') || '✨ Estándar (Liquid Glass)'}</option>
             <option value="high" ${this._getProfileContrast() === 'high' ? 'selected' : ''}>${this._t('contrast_high') || '🖤 Alto Contraste (OLED / Oscuro)'}</option>
           </select>
@@ -6764,7 +6766,7 @@ class ArgusPanel extends HTMLElement {
         <!-- Interaction / Gesture Selector (WCAG 2.5.1) -->
         <div style="display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px;">
           <label style="font-size: 11.5px; font-weight: 700; opacity: 0.85; display: flex; align-items: center; gap: 6px;">${this._t('gesture_selector_lbl') || '🕹️ Modo de Control (Accesibilidad)'}</label>
-          <select id="dropdown-gesture-select" class="glass-control" aria-label="${this._t('gesture_selector_lbl') || 'Modo de control de alarma'}" style="width: 100%; height: 38px; border-radius: 10px; padding: 0 12px; font-size: 12.5px; font-weight: 700; background: rgba(255,255,255,0.06); border: 1px solid var(--v2066-border); color: var(--v2066-text); outline: none; cursor: pointer;">
+          <select id="dropdown-gesture-select" class="glass-control" aria-label="${this._t('gesture_selector_lbl') || 'Modo de control de alarma'}" style="width: 100%; height: 38px; border-radius: 10px; padding: 0 12px; font-size: 12.5px; font-weight: 700; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.22); color: #f1f5f9; outline: none; cursor: pointer;">
             <option value="slide" ${this._getProfileGesture() === 'slide' ? 'selected' : ''}>${this._t('gesture_slide') || '↔️ Deslizador Táctil (Antitoques)'}</option>
             <option value="touch" ${this._getProfileGesture() === 'touch' ? 'selected' : ''}>${this._t('gesture_touch') || '👆 Botón Accesible (Toque Simple)'}</option>
           </select>
@@ -6835,7 +6837,7 @@ class ArgusPanel extends HTMLElement {
 
         <div style="display:flex;flex-direction:column;gap:5px;margin-bottom:10px;">
           <label for="dropdown-shield-select" style="font-size:11.5px;font-weight:700;opacity:.85;">✧ Emblema de seguridad</label>
-          <select id="dropdown-shield-select" class="glass-control" aria-label="Emblema de seguridad" style="width:100%;height:38px;border-radius:10px;padding:0 12px;font-size:12.5px;font-weight:700;background:rgba(255,255,255,.06);border:1px solid var(--v2066-border);color:var(--v2066-text);outline:none;cursor:pointer;">
+          <select id="dropdown-shield-select" class="glass-control" aria-label="Emblema de seguridad" style="width:100%;height:38px;border-radius:10px;padding:0 12px;font-size:12.5px;font-weight:700;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,0.22);color:#f1f5f9;outline:none;cursor:pointer;">
             <option value="core" ${this._getProfileShieldStyle() === 'core' ? 'selected' : ''}>Núcleo de seguridad · Predeterminado</option>
             <option value="argus" ${this._getProfileShieldStyle() === 'argus' ? 'selected' : ''}>Emblema Argus</option>
           </select>
