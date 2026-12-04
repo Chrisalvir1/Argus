@@ -2425,14 +2425,106 @@
   white-space: nowrap;
 }
 @media (max-width: 750px) {
-  :host .hero.argus-floating-topbar {
-    flex-direction: row !important;
-    flex-wrap: wrap !important;
-    text-align: left !important;
-    padding: 9px 14px !important;
+  :host .wrap,
+  :host #w-instances {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
   }
-  :host .hero.argus-floating-topbar h1 { font-size: 16px !important; }
-  :host .hero.argus-floating-topbar .hero-clock span { display: none !important; }
+  :host .hero.argus-floating-topbar {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    text-align: left !important;
+    padding: 8px 12px !important;
+    min-height: 48px !important;
+    gap: 8px !important;
+  }
+  :host .hero.argus-floating-topbar .hero-left {
+    width: auto !important;
+    flex: 1 1 auto !important;
+    flex-direction: row !important;
+    justify-content: flex-start !important;
+    align-items: center !important;
+    gap: 8px !important;
+    min-width: 0 !important;
+  }
+  :host .hero.argus-floating-topbar .hero-brand-logo {
+    width: 26px !important;
+    height: 26px !important;
+    border-radius: 7px !important;
+  }
+  :host .hero.argus-floating-topbar h1 {
+    font-size: 13px !important;
+    margin: 0 !important;
+    text-align: left !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  :host .hero.argus-floating-topbar .hero-context {
+    width: auto !important;
+    flex: 0 0 auto !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 8px !important;
+    margin: 0 !important;
+  }
+  :host .hero.argus-floating-topbar .hero-clock {
+    width: auto !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    padding: 0 8px 0 0 !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.2) !important;
+    gap: 0 !important;
+  }
+  :host .hero.argus-floating-topbar #hero-clock-time,
+  :host .hero.argus-floating-topbar .hero-clock strong {
+    width: auto !important;
+    font-size: 13px !important;
+    display: inline !important;
+  }
+  :host .hero.argus-floating-topbar #hero-clock-date,
+  :host .hero.argus-floating-topbar .hero-clock span {
+    display: none !important;
+  }
+  :host .hero.argus-floating-topbar #hero-profile-container {
+    width: auto !important;
+    margin: 0 !important;
+  }
+  :host .hero.argus-floating-topbar .hero-profile-pill {
+    padding: 4px 8px !important;
+    min-height: 30px !important;
+    gap: 5px !important;
+    font-size: 11px !important;
+    max-width: 134px !important;
+  }
+  :host .hero.argus-floating-topbar .hero-profile-pill > div {
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  :host #w-modes #mode-tabs,
+  :host #mode-tabs,
+  :host .tabs {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    justify-content: flex-start !important;
+    flex-wrap: nowrap !important;
+  }
+  :host #w-modes #mode-tabs .tab,
+  :host #mode-tabs .tab,
+  :host .tabs .tab {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: max-content !important;
+    padding: 8px 12px !important;
+  }
 }
 
 :host(:not(.argus-contrast-high):not(.argus-perf-essential)) .liquid-glass,
@@ -2461,6 +2553,7 @@
 :host(:not(.argus-contrast-high):not(.argus-perf-essential)) .subtabs button,
 :host(:not(.argus-contrast-high):not(.argus-perf-essential)) #profile-dropdown button,
 :host(:not(.argus-contrast-high):not(.argus-perf-essential)) .file-card-btn {
+  color: #f1f5f9 !important;
   background: linear-gradient(145deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.04) 55%, rgba(45, 212, 191, 0.04) 100%) !important;
   border: 1px solid var(--argus-lg-border) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), inset 0 -1px 0 rgba(255, 255, 255, 0.06), 0 6px 18px rgba(0, 0, 0, 0.3) !important;
