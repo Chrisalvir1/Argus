@@ -4399,27 +4399,64 @@ class ArgusPanel extends HTMLElement {
             ${messageFields.map(([key, label, description]) => {
               const rule = messageRules[key];
               const hasCustom = Boolean(values[key]) || Boolean(rule);
-              const states = rule?.states || [];
+              const defaultStatesByKey: Record<string, string[]> = {
+                arming_voice_message_start: ['open', 'unavailable'],
+                arming_voice_message_remaining: ['recently_closed', 'open'],
+                arming_voice_message_last: ['recently_closed', 'open'],
+                arming_voice_message_triggered: ['recently_opened', 'open'],
+                arming_voice_message_additional_triggered: ['recently_opened', 'open'],
+                arming_voice_message_alarm_sensor_closed: ['recently_closed', 'open'],
+              };
+              const states = rule?.states || defaultStatesByKey[key] || [];
+              const detailMode = rule?.detail_mode || (states.length ? 'zones_and_sensors' : 'phrase_only');
+              const selectedSensorIds = Array.isArray(rule?.sensor_ids) ? rule.sensor_ids : null;
+              const allZoneSensors = assignedZones.flatMap((zone: any) =>
+                (zone.sensors || []).map((sensor: any) => ({
+                  entity_id: sensor.entity_id,
+                  name: sensor.name || sensor.entity_id,
+                  zoneLabel: `${isEnVoice ? 'Zone' : 'Zona'} ${zone.number}${zone.area ? ` · ${zone.area}` : ''}`,
+                })),
+              );
               return `<article class="argus-voice-message-card"><strong>${label}</strong><p class="small">${description}</p>
                 <details><summary>${isEnVoice ? 'View default example (simulated)' : 'Ver ejemplo predeterminado (simulado)'}</summary><p>${previewDefault(key)}</p></details>
                 <label><input type="checkbox" data-message-default="${key}" ${hasCustom ? '' : 'checked'}> ${isEnVoice ? 'Use default message' : 'Usar mensaje predeterminado'}</label>
                 <div data-message-editor="${key}" style="display:${hasCustom ? 'block' : 'none'}">
                   <label>${isEnVoice ? 'Your phrase' : 'Tu frase'}<textarea data-voice="${key}" maxlength="500" rows="2" placeholder="${isEnVoice ? 'For example: Attention, please check the following' : 'Por ejemplo: Atención, revisa lo siguiente'}" style="display:block;width:100%;box-sizing:border-box">${this._escapeHtml(values[key] || '')}</textarea></label>
-                  <label><input type="checkbox" data-rule-enabled="${key}" ${rule ? 'checked' : ''}> ${isEnVoice ? 'Add sensor info to my phrase' : 'Añadir información de sensores a mi frase'}</label>
-                  <p class="small">${isEnVoice ? 'The notice title determines when it plays. This selection decides what information Argus appends at that moment. You do not need to write names, counts, or codes.' : 'El título del aviso determina cuándo se reproduce. Esta selección decide qué información añade Argus en ese momento. No necesitas escribir nombres, cantidades ni códigos.'}</p>
-                  <fieldset data-rule-fields="${key}"><legend>${isEnVoice ? 'Zones to check' : 'Zonas que quieres revisar'}</legend>
-                    <label><input type="checkbox" data-rule-all="${key}" ${rule?.zone_ids == null ? 'checked' : ''}> ${isEnVoice ? 'All zones in this mode' : 'Todas las zonas del modo'}</label>
-                    ${assignedZones.map((zone: any) => `<label style="display:block"><input type="checkbox" data-rule-zone="${key}" value="${this._escapeHtml(zone.id)}" ${rule?.zone_ids?.includes(zone.id) ? 'checked' : ''}> ${isEnVoice ? 'Zone' : 'Zona'} ${this._escapeHtml(zone.number)} · ${this._escapeHtml(zone.area || (isEnVoice ? 'No area' : 'Sin área'))}</label>`).join('')}
-                    ${!assignedZones.length ? `<p>${isEnVoice ? 'No active zones. Sensors configured in this mode will be checked.' : 'No hay zonas activas. Se revisarán los sensores configurados en el modo.'}</p>` : ''}
-                  </fieldset>
-                  <fieldset><legend>${isEnVoice ? 'What information to announce and count' : 'Qué información anunciar y contar'}</legend>
-                    ${(isEnVoice
-                      ? [['open','Open or active now'],['closed','Closed or inactive now'],['unavailable','Offline or unknown state'],['battery_low','Low battery (with percentage if HA reports it)'],['recently_closed','Recently closed in this event'],['recently_opened','Recently opened in this event']]
-                      : [['open','Abiertos o activos ahora'],['closed','Cerrados o inactivos ahora'],['unavailable','Sin conexión o estado desconocido'],['battery_low','Batería baja (con porcentaje si HA lo informa)'],['recently_closed','Se acaban de cerrar en este evento'],['recently_opened','Se acaban de abrir en este evento']]
-                    ).map(([value, name]) => `<label style="display:block"><input type="checkbox" data-rule-state="${key}" value="${value}" ${states.includes(value) ? 'checked' : ''}> ${name}</label>`).join('')}
-                  </fieldset>
-                  <p class="small">${isEnVoice ? 'If you select multiple states, each sensor is counted only once. With no states selected, no sensor list is added. Event mode, alarm cause, and confirmed disarm source are reported automatically. An offline sensor is never considered closed. These filters only affect voice.' : 'Si marcas varios estados, cada sensor se cuenta una sola vez. Sin estados seleccionados no se añade una lista de sensores. El modo del evento, la causa de una alarma y el autor u origen confirmado del desarmado se informan automáticamente. Un sensor sin conexión nunca se considera cerrado. Estos filtros afectan únicamente la voz.'}</p>
-                  ${hasCustom && !rule ? `<p class="small">${isEnVoice ? 'Your previous message is preserved. Enable selected information to use the simple editor; if it contains legacy variables, replace them with a normal phrase.' : 'Tu mensaje anterior se conserva. Activa la información seleccionada para utilizar el editor sencillo; si contiene variables antiguas, reemplázalas por una frase normal.'}</p>` : ''}
+                  <div class="argus-voice-quick-actions">
+                    <button type="button" class="ghost argus-voice-quick-btn" data-voice-suggest="${key}">${isEnVoice ? '✨ Suggest phrase' : '✨ Usar frase sugerida'}</button>
+                    <button type="button" class="ghost argus-voice-quick-btn" data-voice-clear="${key}">${isEnVoice ? '🧹 Clear' : '🧹 Limpiar'}</button>
+                  </div>
+                  <div style="margin:8px 0 4px;font-size:12px;font-weight:700">${isEnVoice ? 'What should Argus announce after your phrase?' : '¿Qué debe anunciar Argus después de tu frase?'}</div>
+                  <input type="hidden" data-rule-detail-mode="${key}" value="${this._escapeHtml(detailMode)}">
+                  <div class="argus-voice-detail-pills" role="group" aria-label="${isEnVoice ? 'Announcement detail' : 'Nivel de detalle'}">
+                    <button type="button" class="argus-voice-detail-pill ${detailMode === 'zones_only' ? 'is-active' : ''}" data-rule-detail-btn="${key}" data-detail-value="zones_only">${isEnVoice ? '🛡️ Zones only' : '🛡️ Solo zonas'}</button>
+                    <button type="button" class="argus-voice-detail-pill ${detailMode === 'zones_and_sensors' ? 'is-active' : ''}" data-rule-detail-btn="${key}" data-detail-value="zones_and_sensors">${isEnVoice ? '📡 Zones + important sensors' : '📡 Zonas y sensores'}</button>
+                    <button type="button" class="argus-voice-detail-pill ${detailMode === 'phrase_only' ? 'is-active' : ''}" data-rule-detail-btn="${key}" data-detail-value="phrase_only">${isEnVoice ? '💬 Only my phrase' : '💬 Solo mi frase'}</button>
+                  </div>
+                  <div data-rule-scope="${key}" style="display:${detailMode === 'phrase_only' ? 'none' : 'block'}">
+                    <p class="small">${detailMode === 'zones_only'
+                      ? (isEnVoice ? 'Smart mode: Argus only announces newly closed zones and which selected zones are still open.' : 'Modo inteligente: Argus solo anuncia la zona que se acaba de cerrar y las zonas que aún faltan por cerrar.')
+                      : (isEnVoice ? 'Argus automatically uses the sensors assigned to your selected zones. You can also pick only your most important sensors below.' : 'Argus usa automáticamente los sensores de tus zonas. También puedes elegir solo los sensores más importantes abajo.')}</p>
+                    <fieldset data-rule-fields="${key}"><legend>${isEnVoice ? 'Zones to check' : 'Zonas que quieres revisar'}</legend>
+                      <label><input type="checkbox" data-rule-all="${key}" ${rule?.zone_ids == null ? 'checked' : ''}> ${isEnVoice ? 'All zones in this mode' : 'Todas las zonas del modo'}</label>
+                      ${assignedZones.map((zone: any) => `<label style="display:block"><input type="checkbox" data-rule-zone="${key}" value="${this._escapeHtml(zone.id)}" ${rule?.zone_ids?.includes(zone.id) ? 'checked' : ''}> ${isEnVoice ? 'Zone' : 'Zona'} ${this._escapeHtml(zone.number)} · ${this._escapeHtml(zone.area || (isEnVoice ? 'No area' : 'Sin área'))}</label>`).join('')}
+                      ${!assignedZones.length ? `<p>${isEnVoice ? 'No active zones. Sensors configured in this mode will be checked.' : 'No hay zonas activas. Se revisarán los sensores configurados en el modo.'}</p>` : ''}
+                    </fieldset>
+                    <fieldset data-rule-sensors-wrap="${key}" style="display:${detailMode === 'zones_and_sensors' && allZoneSensors.length ? 'block' : 'none'}"><legend>${isEnVoice ? 'Important sensors to mention' : 'Sensores importantes a mencionar'}</legend>
+                      <label style="display:block;margin-bottom:6px"><input type="checkbox" data-rule-sensors-custom="${key}" ${selectedSensorIds ? 'checked' : ''}> ${isEnVoice ? 'Pick only specific important sensors (otherwise all sensors in selected zones)' : 'Elegir solo sensores importantes (si no, usa todos los de las zonas elegidas)'}</label>
+                      <div data-rule-sensors-list="${key}" style="display:${selectedSensorIds ? 'grid' : 'none'};gap:4px;max-height:150px;overflow:auto;padding-left:6px">
+                        ${allZoneSensors.map((s: any) => `<label style="display:block;font-size:12px"><input type="checkbox" data-rule-sensor="${key}" value="${this._escapeHtml(s.entity_id)}" ${selectedSensorIds?.includes(s.entity_id) ? 'checked' : ''}> ${this._escapeHtml(s.name)} <span style="opacity:.68">(${this._escapeHtml(s.zoneLabel)})</span></label>`).join('')}
+                      </div>
+                    </fieldset>
+                    <details style="margin-top:8px"><summary style="cursor:pointer;font-size:12px;opacity:.85">${isEnVoice ? '⚙️ Advanced state filters (optional)' : '⚙️ Filtros avanzados de estado (opcional)'}</summary>
+                      <fieldset style="margin-top:6px"><legend>${isEnVoice ? 'What information to announce and count' : 'Qué información anunciar y contar'}</legend>
+                        ${(isEnVoice
+                          ? [['open','Open or active now'],['closed','Closed or inactive now'],['unavailable','Offline or unknown state'],['battery_low','Low battery (with percentage if HA reports it)'],['recently_closed','Recently closed in this event'],['recently_opened','Recently opened in this event']]
+                          : [['open','Abiertos o activos ahora'],['closed','Cerrados o inactivos ahora'],['unavailable','Sin conexión o estado desconocido'],['battery_low','Batería baja (con porcentaje si HA lo informa)'],['recently_closed','Se acaban de cerrar en este evento'],['recently_opened','Se acaban de abrir en este evento']]
+                        ).map(([value, name]) => `<label style="display:block"><input type="checkbox" data-rule-state="${key}" value="${value}" ${states.includes(value) ? 'checked' : ''}> ${name}</label>`).join('')}
+                      </fieldset>
+                    </details>
+                  </div>
                 </div></article>`;
             }).join('')}
           </details>
@@ -4479,18 +4516,67 @@ class ArgusPanel extends HTMLElement {
           const update = () => body.querySelectorAll<HTMLInputElement>(`[data-rule-zone="${input.dataset.ruleAll}"]`).forEach(zone => { zone.disabled = input.checked; });
           input.addEventListener('change', update); update();
         });
+        body.querySelectorAll<HTMLButtonElement>('[data-voice-suggest]').forEach(btn => btn.addEventListener('click', () => {
+          const key = btn.dataset.voiceSuggest;
+          if (!key) return;
+          const textarea = body.querySelector<HTMLTextAreaElement>(`textarea[data-voice="${key}"]`);
+          if (!textarea) return;
+          const suggestedEs: Record<string, string> = {
+            arming_voice_message_start: 'Revisando zonas antes de armar.',
+            arming_voice_message_remaining: 'Actualización de armado.',
+            arming_voice_message_last: 'Última zona pendiente.',
+            arming_voice_message_complete: 'Todas las zonas están cerradas. Iniciando armado.',
+            arming_voice_message_armed: 'Argus armado y protegiendo.',
+            arming_voice_message_disarmed: 'Argus desarmado.',
+            arming_voice_message_cancelled: 'Armado cancelado.',
+            arming_voice_message_triggered: 'Alerta de seguridad activada.',
+            arming_voice_message_additional_triggered: 'Nuevo sensor activado durante la alarma.',
+            arming_voice_message_alarm_sensor_closed: 'Sensor cerrado; la alarma sigue activa.',
+          };
+          const suggestedEn: Record<string, string> = {
+            arming_voice_message_start: 'Checking zones before arming.',
+            arming_voice_message_remaining: 'Arming update.',
+            arming_voice_message_last: 'One zone remaining.',
+            arming_voice_message_complete: 'All zones are closed. Starting arming.',
+            arming_voice_message_armed: 'Argus armed and protecting.',
+            arming_voice_message_disarmed: 'Argus disarmed.',
+            arming_voice_message_cancelled: 'Arming cancelled.',
+            arming_voice_message_triggered: 'Security alert triggered.',
+            arming_voice_message_additional_triggered: 'Another sensor triggered during alarm.',
+            arming_voice_message_alarm_sensor_closed: 'Sensor closed; alarm remains active.',
+          };
+          textarea.value = (isEnVoice ? suggestedEn : suggestedEs)[key] || '';
+          textarea.focus();
+        }));
+        body.querySelectorAll<HTMLButtonElement>('[data-voice-clear]').forEach(btn => btn.addEventListener('click', () => {
+          const key = btn.dataset.voiceClear;
+          if (!key) return;
+          const textarea = body.querySelector<HTMLTextAreaElement>(`textarea[data-voice="${key}"]`);
+          if (textarea) { textarea.value = ''; textarea.focus(); }
+        }));
+        body.querySelectorAll<HTMLButtonElement>('[data-rule-detail-btn]').forEach(btn => btn.addEventListener('click', () => {
+          const key = btn.dataset.ruleDetailBtn;
+          const val = btn.dataset.detailValue || 'zones_only';
+          if (!key) return;
+          const hidden = body.querySelector<HTMLInputElement>(`[data-rule-detail-mode="${key}"]`);
+          if (hidden) hidden.value = val;
+          body.querySelectorAll<HTMLButtonElement>(`[data-rule-detail-btn="${key}"]`).forEach(p => p.classList.toggle('is-active', p.dataset.detailValue === val));
+          const scope = body.querySelector<HTMLElement>(`[data-rule-scope="${key}"]`);
+          if (scope) scope.style.display = val === 'phrase_only' ? 'none' : 'block';
+          const sensorsWrap = body.querySelector<HTMLElement>(`[data-rule-sensors-wrap="${key}"]`);
+          if (sensorsWrap) sensorsWrap.style.display = val === 'zones_and_sensors' ? 'block' : 'none';
+        }));
+        body.querySelectorAll<HTMLInputElement>('[data-rule-sensors-custom]').forEach(chk => chk.addEventListener('change', () => {
+          const key = chk.dataset.ruleSensorsCustom;
+          const list = key ? body.querySelector<HTMLElement>(`[data-rule-sensors-list="${key}"]`) : null;
+          if (list) list.style.display = chk.checked ? 'grid' : 'none';
+        }));
         body.querySelectorAll<HTMLInputElement>('[data-message-default]').forEach(toggle => toggle.addEventListener('change', () => {
           const key = toggle.dataset.messageDefault;
           if (!key) return;
           const editor = body.querySelector(`[data-message-editor="${key}"]`) as HTMLElement | null;
           const textarea = editor?.querySelector('textarea');
-          if (textarea) {
-            if (toggle.checked) textarea.value = '';
-            else {
-              const enabled = body.querySelector<HTMLInputElement>(`[data-rule-enabled="${key}"]`);
-              if (enabled) enabled.checked = true;
-            }
-          }
+          if (textarea && toggle.checked) textarea.value = '';
           if (editor) editor.style.display = toggle.checked ? 'none' : 'block';
         }));
         body.querySelector('#argus-save-voice')?.addEventListener('click', async () => {
@@ -4498,18 +4584,24 @@ class ArgusPanel extends HTMLElement {
           const rules: Record<string, unknown> = {};
           for (const [key] of messageFields) {
             const useDefault = body.querySelector<HTMLInputElement>(`[data-message-default="${key}"]`)?.checked;
-            const automatic = body.querySelector<HTMLInputElement>(`[data-rule-enabled="${key}"]`)?.checked;
+            const detailMode = body.querySelector<HTMLInputElement>(`[data-rule-detail-mode="${key}"]`)?.value || 'zones_only';
             const phrase = body.querySelector<HTMLTextAreaElement>(`textarea[data-voice="${key}"]`)?.value || '';
-            // Preserve untouched legacy templates; all new plain text uses explicit rules.
-            if (!useDefault && (automatic || !phrase.includes('{') || messageRules[key])) {
+            if (!useDefault && (detailMode !== 'phrase_only' || !phrase.includes('{') || messageRules[key])) {
               const all = body.querySelector<HTMLInputElement>(`[data-rule-all="${key}"]`)?.checked;
               const zones = [...body.querySelectorAll<HTMLInputElement>(`[data-rule-zone="${key}"]:checked`)].map(input => input.value);
-              const states = automatic ? [...body.querySelectorAll<HTMLInputElement>(`[data-rule-state="${key}"]:checked`)].map(input => input.value) : [];
-              if (!all && !zones.length && states.length) {
-                (body.querySelector('.argus-voice-status') as HTMLElement).textContent = 'Selecciona al menos una zona o Todas las zonas.';
+              const states = detailMode === 'phrase_only' ? [] : [...body.querySelectorAll<HTMLInputElement>(`[data-rule-state="${key}"]:checked`)].map(input => input.value);
+              const customSensors = detailMode === 'zones_and_sensors' && body.querySelector<HTMLInputElement>(`[data-rule-sensors-custom="${key}"]`)?.checked;
+              const sensorIds = customSensors ? [...body.querySelectorAll<HTMLInputElement>(`[data-rule-sensor="${key}"]:checked`)].map(input => input.value) : undefined;
+              if (!all && !zones.length && states.length && detailMode !== 'phrase_only') {
+                (body.querySelector('.argus-voice-status') as HTMLElement).textContent = isEnVoice ? 'Select at least one zone or All zones.' : 'Selecciona al menos una zona o Todas las zonas.';
                 return;
               }
-              rules[key] = {zone_ids: all ? null : zones, states};
+              rules[key] = {
+                zone_ids: all ? null : zones,
+                states,
+                detail_mode: detailMode,
+                ...(sensorIds ? { sensor_ids: sensorIds } : {}),
+              };
             }
           }
           config.message_rules = rules;
