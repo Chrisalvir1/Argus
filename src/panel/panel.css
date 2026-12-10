@@ -541,27 +541,17 @@
       inset 0 -1px 0 rgba(255, 255, 255, 0.08);
   }
   .tabs::-webkit-scrollbar { display: none; }
-  .dock-lens {
+  .dock-webgl-canvas {
     position: absolute;
-    top: 6px;
-    bottom: 6px;
-    left: 0;
-    width: 78px;
-    border-radius: 20px;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
     pointer-events: none;
     z-index: 1;
-    opacity: 0;
-    background: radial-gradient(circle at 50% 25%, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.08) 58%, rgba(94, 234, 212, 0.05) 100%);
-    border: 1px solid rgba(255, 255, 255, 0.36);
-    box-shadow:
-      inset 0 1.5px 2px rgba(255, 255, 255, 0.55),
-      inset 0 -2px 6px rgba(0, 0, 0, 0.22),
-      0 10px 24px rgba(0, 0, 0, 0.28);
-    backdrop-filter: blur(14px) saturate(180%);
-    -webkit-backdrop-filter: blur(14px) saturate(180%);
-    transition: opacity 0.22s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), width 0.22s ease;
   }
-  .tabs.is-pointer-active .dock-lens { opacity: 1; }
+  .tabs.has-webgl-dock .tab > * { opacity: 0; }
+  .tabs.has-webgl-dock .tab-bubble { opacity: 0; }
   .tab {
     position: relative;
     flex: 1 0 auto;

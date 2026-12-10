@@ -3561,13 +3561,14 @@ class ArgusPanel extends HTMLElement {
     let bubble = tabs.querySelector('.tab-bubble');
     const existingButtons = tabs.querySelectorAll('.tab');
 
-    const tabsNeedRebuild = !bubble || !tabs.querySelector('.dock-lens') || existingButtons.length !== modes.length + 2
+    const tabsNeedRebuild = !bubble || existingButtons.length !== modes.length + 2
       || !tabs.querySelector('[data-mode-view="voice"]');
     const isEnTabs = this._getCurrentLangCode() === 'en';
     if (tabsNeedRebuild) {
+      (tabs as any).__dockWebGL?.destroy?.();
+      (tabs as any).__dockWebGL = null;
       tabs.className = 'tabs argus-liquid-dock';
       tabs.innerHTML = `
-        <div class="dock-lens" aria-hidden="true"></div>
         <div class="tab-bubble"></div>
         <button type="button" class="tab" data-mode-view="zones">
           <span class="tab-icon">🛡️</span>
@@ -3582,41 +3583,30 @@ class ArgusPanel extends HTMLElement {
         `).join('')}
       `;
       bubble = tabs.querySelector('.tab-bubble');
-      const lens = tabs.querySelector('.dock-lens') as HTMLElement | null;
       const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      if (lens && !reducedMotion) {
-        tabs.addEventListener('pointermove', (ev: PointerEvent) => {
-          if (this.classList.contains('argus-perf-essential')) return;
-          const dockRect = tabs.getBoundingClientRect();
-          const pointerX = ev.clientX - dockRect.left + tabs.scrollLeft;
-          tabs.classList.add('is-pointer-active');
-          let closestBtn: HTMLElement | null = null;
-          let minDist = Infinity;
-          tabs.querySelectorAll<HTMLElement>('.tab').forEach(btn => {
-            const center = btn.offsetLeft + btn.offsetWidth / 2;
-            const dist = Math.abs(pointerX - center);
-            if (dist < minDist) { minDist = dist; closestBtn = btn; }
-            const factor = Math.max(0, 1 - dist / 110);
-            const scale = (1 + factor * 0.22).toFixed(3);
-            const lift = (factor * 4.5).toFixed(2);
-            btn.style.setProperty('--dock-scale', scale);
-            btn.style.setProperty('--dock-lift', lift);
-          });
-          if (closestBtn) {
-            const target = closestBtn as HTMLElement;
-            const w = Math.max(56, Math.round(target.offsetWidth));
-            const x = Math.round(Math.max(6, Math.min(tabs.scrollWidth - w - 6, pointerX - w / 2)));
-            lens.style.width = `${w}px`;
-            lens.style.transform = `translate3d(${x}px, 0, 0)`;
+      if (!reducedMotion && !this.classList.contains('argus-perf-essential')) {
+        void import('../features/dock/LiquidDockWebGL').then(({ createLiquidDockWebGL }) => {
+          if (!tabs.isConnected || (tabs as any).__dockWebGL) return;
+          const ctrl = createLiquidDockWebGL(tabs);
+          if (ctrl) {
+            (tabs as any).__dockWebGL = ctrl;
+            ctrl.syncScene();
+            const active = tabs.querySelector('.tab.active') as HTMLElement | null;
+            if (active) {
+              const modeKey = ['zones', 'voice'].includes(this._modeView) ? this._modeView : this._mode;
+              const tints: Record<string, [number, number, number]> = {
+                zones: [0.18, 0.83, 0.75],
+                voice: [0.22, 0.74, 0.97],
+                disarmed: [0.20, 0.83, 0.58],
+                home: [0.96, 0.65, 0.14],
+                away: [0.66, 0.33, 0.97],
+                night: [0.24, 0.51, 0.96],
+                sos: [0.94, 0.27, 0.27],
+              };
+              ctrl.setTarget(active.offsetLeft + active.offsetWidth / 2, active.offsetWidth, tints[modeKey] || tints.disarmed, true);
+            }
           }
-        });
-        tabs.addEventListener('pointerleave', () => {
-          tabs.classList.remove('is-pointer-active');
-          tabs.querySelectorAll<HTMLElement>('.tab').forEach(btn => {
-            btn.style.removeProperty('--dock-scale');
-            btn.style.removeProperty('--dock-lift');
-          });
-        });
+        }).catch(() => {});
       }
       // Elastic draggable liquid glass bubble (matches motion-liquid-dock physics)
       if (bubble) {
@@ -3707,6 +3697,7 @@ class ArgusPanel extends HTMLElement {
           bubbleEl.style.setProperty('--lens-glint', `${glint.toFixed(1)}px`);
           bubbleEl.style.setProperty('--lens-prism', (0.65 + speed * 0.35).toFixed(2));
           bubbleEl.style.transform = `translate3d(${clampedLeft.toFixed(1)}px, 0, 0) scale(${stretchX.toFixed(3)}, ${stretchY.toFixed(3)})`;
+          (tabs as any).__dockWebGL?.setDragState?.(clampedLeft + dragState.width / 2, dragState.velocity);
         });
 
         const endDrag = (ev: PointerEvent) => {
@@ -3717,6 +3708,7 @@ class ArgusPanel extends HTMLElement {
           bubbleEl.classList.remove('is-dragging');
           bubbleEl.style.removeProperty('--lens-prism');
           bubbleEl.style.setProperty('--lens-glint', '0px');
+          (tabs as any).__dockWebGL?.setDragState?.(null, 0);
           try { if (tabs.hasPointerCapture(ev.pointerId)) tabs.releasePointerCapture(ev.pointerId); } catch (_) {}
           if (!wasMoved) return;
 
@@ -3821,6 +3813,21 @@ class ArgusPanel extends HTMLElement {
         if (width > 0) {
           currentBubble.style.width = `${width}px`;
           currentBubble.style.transform = `translate3d(${left}px, 0, 0)`;
+          const dockGl = (tabs as any).__dockWebGL;
+          if (dockGl) {
+            const modeKey = ['zones', 'voice'].includes(this._modeView) ? this._modeView : this._mode;
+            const tints: Record<string, [number, number, number]> = {
+              zones: [0.18, 0.83, 0.75],
+              voice: [0.22, 0.74, 0.97],
+              disarmed: [0.20, 0.83, 0.58],
+              home: [0.96, 0.65, 0.14],
+              away: [0.66, 0.33, 0.97],
+              night: [0.24, 0.51, 0.96],
+              sos: [0.94, 0.27, 0.27],
+            };
+            dockGl.syncScene();
+            dockGl.setTarget(left + width / 2, width, tints[modeKey] || tints.disarmed);
+          }
         }
       };
       requestAnimationFrame(updateBubblePos);
