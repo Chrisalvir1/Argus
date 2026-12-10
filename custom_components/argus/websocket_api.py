@@ -1067,13 +1067,16 @@ async def ws_argus_get_voice_config(hass, connection, msg) -> None:
                 "area": str(zone.get("area") or ""),
                 "sensors": sensors,
             })
+    yaml_rules = hass.data.get(DOMAIN, {}).get("arming_voice_yaml_rules", {})
+    merged_rules = dict(yaml_rules)
+    merged_rules.update(ui_data.get("voice_message_rules", {}))
     connection.send_result(msg["id"], {
         "values": values,
         # YAML is now a migration source only; Argus owns subsequent edits.
         "yaml_keys": [],
         "imported_existing_settings": imported_settings,
         "default_messages": default_messages,
-        "message_rules": ui_data.get("voice_message_rules", {}),
+        "message_rules": merged_rules,
         "mode": mode,
         "assigned_zones": assigned_zones,
         "tts_entities": [{"entity_id": state.entity_id, "name": state.name} for state in hass.states.async_all("tts")],

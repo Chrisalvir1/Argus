@@ -111,6 +111,25 @@ class VoiceMessageRulesTests(unittest.TestCase):
         self.assertIn('Puerta Principal', text)
         self.assertNotIn('Sensor Secundario', text)
 
+    def test_sensors_only_uses_natural_singular_plural_without_zones(self):
+        zones = [
+            {'id': 'z1', 'number': 1, 'area': 'Entrada', 'modes': ['home'], 'entity_ids': ['binary_sensor.door', 'binary_sensor.win']},
+        ]
+        entities = {
+            'binary_sensor.door': entity('off', friendly_name='Puerta Principal'),
+            'binary_sensor.win': entity('on', friendly_name='Ventana Cocina'),
+        }
+        rule = {'zone_ids': ['z1'], 'states': ['recently_closed', 'open'], 'detail_mode': 'sensors_only'}
+        text = rules.build_rule_message('', rule, zones, entities, mode='home', closed=['binary_sensor.door'], lang='es')
+        self.assertIn('Se cerró Puerta Principal', text)
+        self.assertIn('Falta 1 sensor por cerrar: Ventana Cocina', text)
+        self.assertNotIn('Entrada', text)
+        self.assertNotIn('Zona', text)
+
+        entities['binary_sensor.door'] = entity('on', friendly_name='Puerta Principal')
+        text_plural = rules.build_rule_message('', rule, zones, entities, mode='home', lang='es')
+        self.assertIn('Faltan 2 sensores por cerrar: Puerta Principal y Ventana Cocina', text_plural)
+
 class VoiceRuleRuntimeTests(unittest.IsolatedAsyncioTestCase):
     async def test_live_values_and_mode_scope_are_applied_before_speech(self):
         import ast
