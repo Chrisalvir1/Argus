@@ -3555,45 +3555,225 @@ class ArgusPanel extends HTMLElement {
       home:     this._t('mode_home'),
       away:     this._t('mode_away'),
       night:    this._t('mode_night'),
-      sos:      this._t('sos_config_title') || 'CONFIGURACIÓN SOS',
+      sos:      'SOS',
     };
 
     let bubble = tabs.querySelector('.tab-bubble');
     const existingButtons = tabs.querySelectorAll('.tab');
 
-    const tabsNeedRebuild = !bubble || existingButtons.length !== modes.length + 2
+    const tabsNeedRebuild = !bubble || !tabs.querySelector('.dock-lens') || existingButtons.length !== modes.length + 2
       || !tabs.querySelector('[data-mode-view="voice"]');
+    const isEnTabs = this._getCurrentLangCode() === 'en';
     if (tabsNeedRebuild) {
-      tabs.className = 'tabs';
-      const isEnTabs = this._getCurrentLangCode() === 'en';
+      tabs.className = 'tabs argus-liquid-dock';
       tabs.innerHTML = `
+        <div class="dock-lens" aria-hidden="true"></div>
         <div class="tab-bubble"></div>
         <button type="button" class="tab" data-mode-view="zones">
-          <span class="tab-icon" style="font-size:20px">🛡️</span>
+          <span class="tab-icon">🛡️</span>
           <span class="tab-label">${isEnTabs ? 'Zones' : 'Zonas'}</span>
         </button>
         <button type="button" class="tab" data-mode-view="voice"><span class="tab-icon">🔊</span><span class="tab-label">${isEnTabs ? 'Argus Voice' : 'Voz de Argus'}</span></button>
         ${modes.map(m => `
           <button type="button" class="tab ${m === this._mode ? 'active' : ''}" data-mode="${m}">
-            <span class="tab-icon" style="font-size: 20px;">${icons[m]}</span>
+            <span class="tab-icon">${icons[m]}</span>
             <span class="tab-label">${lbls[m]}</span>
           </button>
         `).join('')}
       `;
       bubble = tabs.querySelector('.tab-bubble');
+      const lens = tabs.querySelector('.dock-lens') as HTMLElement | null;
+      const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (lens && !reducedMotion) {
+        tabs.addEventListener('pointermove', (ev: PointerEvent) => {
+          if (this.classList.contains('argus-perf-essential')) return;
+          const dockRect = tabs.getBoundingClientRect();
+          const pointerX = ev.clientX - dockRect.left + tabs.scrollLeft;
+          tabs.classList.add('is-pointer-active');
+          let closestBtn: HTMLElement | null = null;
+          let minDist = Infinity;
+          tabs.querySelectorAll<HTMLElement>('.tab').forEach(btn => {
+            const center = btn.offsetLeft + btn.offsetWidth / 2;
+            const dist = Math.abs(pointerX - center);
+            if (dist < minDist) { minDist = dist; closestBtn = btn; }
+            const factor = Math.max(0, 1 - dist / 110);
+            const scale = (1 + factor * 0.22).toFixed(3);
+            const lift = (factor * 4.5).toFixed(2);
+            btn.style.setProperty('--dock-scale', scale);
+            btn.style.setProperty('--dock-lift', lift);
+          });
+          if (closestBtn) {
+            const target = closestBtn as HTMLElement;
+            const w = Math.max(56, Math.round(target.offsetWidth));
+            const x = Math.round(Math.max(6, Math.min(tabs.scrollWidth - w - 6, pointerX - w / 2)));
+            lens.style.width = `${w}px`;
+            lens.style.transform = `translate3d(${x}px, 0, 0)`;
+          }
+        });
+        tabs.addEventListener('pointerleave', () => {
+          tabs.classList.remove('is-pointer-active');
+          tabs.querySelectorAll<HTMLElement>('.tab').forEach(btn => {
+            btn.style.removeProperty('--dock-scale');
+            btn.style.removeProperty('--dock-lift');
+          });
+        });
+      }
+      // Elastic draggable liquid glass bubble (matches motion-liquid-dock physics)
+      if (bubble) {
+        const bubbleEl = bubble as HTMLElement;
+        let dragState: {
+          pointerId: number;
+          startX: number;
+          startLeft: number;
+          currentLeft: number;
+          lastX: number;
+          lastTime: number;
+          velocity: number;
+          width: number;
+          moved: boolean;
+        } | null = null;
+
+        const parseBubbleX = () => {
+          const m = bubbleEl.style.transform.match(/translate3d\(([-\d.]+)px/);
+          return m ? parseFloat(m[1]) : 0;
+        };
+
+        const applyRubberClamp = (x: number, minX: number, maxX: number) => {
+          if (x < minX) return minX - (minX - x) * 0.28;
+          if (x > maxX) return maxX + (x - maxX) * 0.28;
+          return x;
+        };
+
+        const startDrag = (ev: PointerEvent, fromBubble: boolean) => {
+          if (ev.button !== 0 && ev.pointerType === 'mouse') return;
+          const activeTab = tabs.querySelector('.tab.active') as HTMLElement | null;
+          const width = bubbleEl.offsetWidth || activeTab?.offsetWidth || 100;
+          const startLeft = parseBubbleX() || (activeTab?.offsetLeft ?? 6);
+          dragState = {
+            pointerId: ev.pointerId,
+            startX: ev.clientX,
+            startLeft,
+            currentLeft: startLeft,
+            lastX: ev.clientX,
+            lastTime: performance.now(),
+            velocity: 0,
+            width,
+            moved: fromBubble,
+          };
+          if (fromBubble) {
+            bubbleEl.classList.add('is-dragging');
+            try { tabs.setPointerCapture(ev.pointerId); } catch (_) {}
+          }
+        };
+
+        bubbleEl.addEventListener('pointerdown', (ev: PointerEvent) => {
+          ev.stopPropagation();
+          startDrag(ev, true);
+        });
+
+        tabs.addEventListener('pointerdown', (ev: PointerEvent) => {
+          if ((ev.target as HTMLElement)?.closest('.tab-bubble')) return;
+          startDrag(ev, false);
+        });
+
+        tabs.addEventListener('pointermove', (ev: PointerEvent) => {
+          if (!dragState || ev.pointerId !== dragState.pointerId) return;
+          const dx = ev.clientX - dragState.startX;
+          if (!dragState.moved && Math.abs(dx) > 6) {
+            dragState.moved = true;
+            bubbleEl.classList.add('is-dragging');
+            try { tabs.setPointerCapture(ev.pointerId); } catch (_) {}
+          }
+          if (!dragState.moved) return;
+          const now = performance.now();
+          const dt = Math.max(8, now - dragState.lastTime);
+          const instVel = (ev.clientX - dragState.lastX) / dt;
+          dragState.velocity = dragState.velocity * 0.55 + instVel * 0.45;
+          dragState.lastX = ev.clientX;
+          dragState.lastTime = now;
+
+          const minX = 4;
+          const maxX = Math.max(minX, tabs.scrollWidth - dragState.width - 4);
+          const rawLeft = dragState.startLeft + dx;
+          const clampedLeft = applyRubberClamp(rawLeft, minX, maxX);
+          dragState.currentLeft = clampedLeft;
+
+          const speed = Math.min(1.6, Math.abs(dragState.velocity));
+          const stretchX = 1 + speed * 0.16;
+          const stretchY = 1 - speed * 0.08;
+          const angle = 140 + Math.max(-65, Math.min(65, dragState.velocity * 45));
+          const glint = Math.max(-18, Math.min(18, dragState.velocity * 14));
+          bubbleEl.style.setProperty('--lens-angle', `${angle.toFixed(1)}deg`);
+          bubbleEl.style.setProperty('--lens-glint', `${glint.toFixed(1)}px`);
+          bubbleEl.style.setProperty('--lens-prism', (0.65 + speed * 0.35).toFixed(2));
+          bubbleEl.style.transform = `translate3d(${clampedLeft.toFixed(1)}px, 0, 0) scale(${stretchX.toFixed(3)}, ${stretchY.toFixed(3)})`;
+        });
+
+        const endDrag = (ev: PointerEvent) => {
+          if (!dragState || ev.pointerId !== dragState.pointerId) return;
+          const wasMoved = dragState.moved;
+          const dropCenter = dragState.currentLeft + dragState.width / 2;
+          dragState = null;
+          bubbleEl.classList.remove('is-dragging');
+          bubbleEl.style.removeProperty('--lens-prism');
+          bubbleEl.style.setProperty('--lens-glint', '0px');
+          try { if (tabs.hasPointerCapture(ev.pointerId)) tabs.releasePointerCapture(ev.pointerId); } catch (_) {}
+          if (!wasMoved) return;
+
+          let nearest: HTMLElement | null = null;
+          let bestDist = Infinity;
+          tabs.querySelectorAll<HTMLElement>('.tab').forEach(btn => {
+            const center = btn.offsetLeft + btn.offsetWidth / 2;
+            const d = Math.abs(dropCenter - center);
+            if (d < bestDist) { bestDist = d; nearest = btn; }
+          });
+          if (nearest) {
+            (tabs as any).__suppressNextClick = true;
+            setTimeout(() => { (tabs as any).__suppressNextClick = false; }, 120);
+            const target = nearest as HTMLElement;
+            bubbleEl.style.width = `${target.offsetWidth}px`;
+            bubbleEl.style.transform = `translate3d(${target.offsetLeft}px, 0, 0)`;
+            if (target.dataset.modeView === 'zones') {
+              const open = () => { this._modeView = 'zones'; this._renderModeTabs(); this._renderModeView(); };
+              const guardMode = () => this._guardModeDraft(open);
+              if (this._guardZoneDraft(guardMode)) guardMode();
+            } else if (target.dataset.modeView === 'voice') {
+              const open = () => { this._modeView = 'voice'; this._renderModeTabs(); this._renderModeView(); };
+              if (this._guardZoneDraft(() => this._guardModeDraft(open))) this._guardModeDraft(open);
+            } else if (target.dataset.mode) {
+              const nextMode = target.dataset.mode;
+              if (this._mode !== nextMode || this._modeView !== 'mode') {
+                const open = () => {
+                  this._mode = nextMode;
+                  this._modeView = 'mode';
+                  this._renderModeTabs(); this._renderModeView(); this._renderEntries();
+                  this.dispatchEvent(new CustomEvent('argus-state-update'));
+                };
+                const guardMode = () => this._guardModeDraft(open);
+                if (this._guardZoneDraft(guardMode)) guardMode();
+              }
+            }
+          }
+        };
+        tabs.addEventListener('pointerup', endDrag);
+        tabs.addEventListener('pointercancel', endDrag);
+      }
       tabs.querySelector('[data-mode-view="zones"]')?.addEventListener('click', (e) => {
         e.preventDefault();
+        if ((tabs as any).__suppressNextClick) return;
         const open = () => { this._modeView = 'zones'; this._renderModeTabs(); this._renderModeView(); };
         const guardMode = () => this._guardModeDraft(open);
         if (!this._guardZoneDraft(guardMode)) return;
         guardMode();
       });
       tabs.querySelector('[data-mode-view="voice"]')?.addEventListener('click', () => {
+        if ((tabs as any).__suppressNextClick) return;
         const open = () => { this._modeView = 'voice'; this._renderModeTabs(); this._renderModeView(); };
         if (this._guardZoneDraft(() => this._guardModeDraft(open))) this._guardModeDraft(open);
       });
       tabs.querySelectorAll('[data-mode]').forEach(t => t.addEventListener('click', (e) => {
         e.preventDefault();
+        if ((tabs as any).__suppressNextClick) return;
         const nextMode = t.dataset.mode;
         if (this._mode === nextMode && this._modeView === 'mode') return;
         const open = () => {
@@ -3609,12 +3789,12 @@ class ArgusPanel extends HTMLElement {
     } else {
       existingButtons.forEach(btn => {
         const m = btn.dataset.mode;
-        if (m && lbls[m]) {
-          const lblSpan = btn.querySelector('.tab-label');
-          if (lblSpan && lblSpan.textContent !== lbls[m]) {
-            lblSpan.textContent = lbls[m];
-          }
-        }
+        const mv = btn.dataset.modeView;
+        const lblSpan = btn.querySelector('.tab-label');
+        if (!lblSpan) return;
+        if (mv === 'zones') lblSpan.textContent = isEnTabs ? 'Zones' : 'Zonas';
+        else if (mv === 'voice') lblSpan.textContent = isEnTabs ? 'Argus Voice' : 'Voz de Argus';
+        else if (m && lbls[m] && lblSpan.textContent !== lbls[m]) lblSpan.textContent = lbls[m];
       });
     }
 
