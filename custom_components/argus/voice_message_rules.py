@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 STATES = {'open', 'closed', 'unavailable', 'battery_low', 'recently_closed', 'recently_opened'}
-DETAIL_MODES = {'zones_only', 'zones_and_sensors', 'phrase_only'}
+DETAIL_MODES = {'zones_only', 'sensors_only', 'zones_and_sensors', 'phrase_only'}
 ACTIVE = {'on', 'open', 'opening', 'unlocked', 'motion', 'detected', 'active', 'triggered', 'vibration', 'recording'}
 IDLE = {'off', 'closed', 'locked', 'clear', 'idle', 'standby'}
 
@@ -114,6 +114,93 @@ def _build_zones_only_message(phrase, filters, zones, entities, *, eligible=None
     return (phrase.rstrip('. ') + '. ' if phrase else '') + summary
 
 
+def _build_sensors_only_message(phrase, filters, zones, entities, *, eligible=None, closed=(), opened=(), important_sensors=None, spanish=True):
+    """Natural sensor-only summary without mentioning zone names or counts."""
+    seen = set()
+    open_names = []
+    closed_names = []
+    just_closed_names = []
+    just_opened_names = []
+    unavail_names = []
+    low_battery_names = []
+    for zone in zones:
+        for entity_id in zone.get('entity_ids', []):
+            if entity_id in seen or (eligible is not None and entity_id not in eligible):
+                continue
+            if important_sensors is not None and entity_id not in important_sensors:
+                continue
+            seen.add(entity_id)
+            entity = entities.get(entity_id)
+            state = str(getattr(entity, 'state', 'unavailable')).lower()
+            attrs = getattr(entity, 'attributes', {})
+            name = attrs.get('friendly_name') or entity_id
+            available = state not in {'unknown', 'unavailable', 'offline'}
+            security = entity_id.startswith(('binary_sensor.', 'lock.', 'cover.'))
+            battery = attrs.get('battery_level', attrs.get('battery'))
+            battery = battery if type(battery) in (int, float) and 0 <= battery <= 100 else None
+            low = attrs.get('battery_low') is True or (battery is not None and battery <= 20)
+            if 'unavailable' in filters and not available:
+                unavail_names.append(name)
+            if 'open' in filters and available and security and state in ACTIVE:
+                open_names.append(name)
+            if 'closed' in filters and available and security and state in IDLE:
+                closed_names.append(name)
+            if 'recently_closed' in filters and available and security and state in IDLE and entity_id in closed:
+                just_closed_names.append(name)
+            if 'recently_opened' in filters and available and security and state in ACTIVE and entity_id in opened:
+                just_opened_names.append(name)
+            if 'battery_low' in filters and low:
+                low_battery_names.append(f'{name} ({battery}%)' if battery is not None else name)
+
+    parts = []
+    if just_closed_names:
+        joined = _join_list(just_closed_names, spanish)
+        if spanish:
+            parts.append(f"{'Se cerró' if len(just_closed_names) == 1 else 'Se cerraron'} {joined}")
+        else:
+            parts.append(f'{joined} closed')
+    if just_opened_names and 'open' not in filters:
+        joined = _join_list(just_opened_names, spanish)
+        if spanish:
+            parts.append(f"{'Se abrió' if len(just_opened_names) == 1 else 'Se abrieron'} {joined}")
+        else:
+            parts.append(f'{joined} opened')
+    if 'open' in filters:
+        if open_names:
+            n = len(open_names)
+            joined = _join_list(open_names, spanish)
+            if 'recently_closed' in filters:
+                parts.append(
+                    (f'Falta 1 sensor por cerrar: {joined}' if n == 1 else f'Faltan {n} sensores por cerrar: {joined}')
+                    if spanish else
+                    (f'1 sensor left to close: {joined}' if n == 1 else f'{n} sensors left to close: {joined}')
+                )
+            else:
+                parts.append(
+                    (f'1 sensor abierto: {joined}' if n == 1 else f'{n} sensores abiertos: {joined}')
+                    if spanish else
+                    (f'1 open sensor: {joined}' if n == 1 else f'{n} open sensors: {joined}')
+                )
+        elif 'recently_closed' in filters or seen:
+            parts.append('Todos los sensores seleccionados están cerrados' if spanish else 'All selected sensors are closed')
+    if closed_names and 'recently_closed' not in filters:
+        n = len(closed_names)
+        joined = _join_list(closed_names, spanish)
+        parts.append((f'1 sensor cerrado: {joined}' if n == 1 else f'{n} sensores cerrados: {joined}') if spanish else (f'1 closed sensor: {joined}' if n == 1 else f'{n} closed sensors: {joined}'))
+    if unavail_names:
+        n = len(unavail_names)
+        joined = _join_list(unavail_names, spanish)
+        parts.append((f'1 sensor sin conexión: {joined}' if n == 1 else f'{n} sensores sin conexión: {joined}') if spanish else (f'1 offline sensor: {joined}' if n == 1 else f'{n} offline sensors: {joined}'))
+    if low_battery_names:
+        n = len(low_battery_names)
+        joined = _join_list(low_battery_names, spanish)
+        parts.append((f'1 sensor con batería baja: {joined}' if n == 1 else f'{n} sensores con batería baja: {joined}') if spanish else (f'1 low-battery sensor: {joined}' if n == 1 else f'{n} low-battery sensors: {joined}'))
+
+    summary = '. '.join(parts) + '.' if parts else ('Todos los sensores seleccionados están en orden.' if spanish else 'All selected sensors are normal.')
+    phrase = str(phrase or '').strip()
+    return (phrase.rstrip('. ') + '. ' if phrase else '') + summary
+
+
 def build_rule_message(phrase, rule, zones, entities, *, mode='', eligible=None, closed=(), opened=(), lang='es'):
     """Count matching sensors once, using current HA states and explicit transitions."""
     selected = rule.get('zone_ids')
@@ -133,6 +220,12 @@ def build_rule_message(phrase, rule, zones, entities, *, mode='', eligible=None,
         return _build_zones_only_message(
             phrase, filters, filtered_zones, entities,
             eligible=eligible, closed=closed, opened=opened, spanish=spanish,
+        )
+    if detail_mode == 'sensors_only':
+        return _build_sensors_only_message(
+            phrase, filters, filtered_zones, entities,
+            eligible=eligible, closed=closed, opened=opened,
+            important_sensors=important_sensors, spanish=spanish,
         )
     seen = set()
     matched_zones = set()
@@ -177,13 +270,17 @@ def build_rule_message(phrase, rule, zones, entities, *, mode='', eligible=None,
     count = len(descriptions)
     if count:
         if spanish:
-            summary = f"{len(matched_zones)} {'zona' if len(matched_zones) == 1 else 'zonas'}, {count} {'sensor' if count == 1 else 'sensores'} según los estados seleccionados. "
+            z_word = 'zona' if len(matched_zones) == 1 else 'zonas'
+            s_word = 'sensor' if count == 1 else 'sensores'
+            summary = f"{len(matched_zones)} {z_word}, {count} {s_word}. "
         else:
-            summary = f'{len(matched_zones)} zones, {count} sensors matching the selected states. '
+            z_word = 'zone' if len(matched_zones) == 1 else 'zones'
+            s_word = 'sensor' if count == 1 else 'sensors'
+            summary = f'{len(matched_zones)} {z_word}, {count} {s_word}. '
         summary += '. '.join(descriptions)
     else:
-        summary = 'No hay sensores que coincidan con los estados seleccionados en este aviso.' if spanish else 'No sensors match the selected states for this announcement.'
+        summary = 'No hay novedades en las zonas seleccionadas.' if spanish else 'No updates in the selected zones.'
     if count and not matched_zones:
-        summary = (f"{count} {'sensor' if count == 1 else 'sensores'} según los estados seleccionados. " if spanish else f'{count} sensors matching the selected states. ') + '. '.join(descriptions)
+        summary = (f"{count} {'sensor' if count == 1 else 'sensores'}: " if spanish else f"{count} {'sensor' if count == 1 else 'sensors'}: ") + '. '.join(descriptions)
     phrase = str(phrase or '').strip()
     return (phrase.rstrip('. ') + '. ' if phrase else '') + summary

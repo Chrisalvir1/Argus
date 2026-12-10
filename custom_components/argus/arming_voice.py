@@ -122,7 +122,8 @@ def _format_voice_template(template, values):
 
 async def _apply_message_rule(hass, entry, key, message, options, lang, *, mode='', alarm_entity_id='', closed=(), opened=(), event_sensor=None):
     ui = await async_load_ui_data(hass, entry.entry_id)
-    rule = ui.get('voice_message_rules', {}).get(key)
+    yaml_rules = getattr(hass, 'data', {}).get('argus', {}).get('arming_voice_yaml_rules', {})
+    rule = ui.get('voice_message_rules', {}).get(key) or yaml_rules.get(key)
     if rule is None:
         return message
     from .voice_message_rules import build_rule_message
