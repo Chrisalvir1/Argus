@@ -515,53 +515,140 @@
   .hero p{margin:0;font-size:16px;color:#f1f5f9!important;opacity:1!important;font-weight:600;text-shadow:0 1px 4px rgba(0,0,0,0.85)}
   @media(max-width:700px){.wrap{padding:14px;gap:14px}.glass{border-radius:22px}.hero{padding:22px;align-items:flex-start}.hero-icon{font-size:40px}.hero h1{font-size:27px}.hero p{font-size:14px}.entry-content{grid-template-columns:96px 1fr;padding:16px 105px 16px 14px;gap:10px}.sensor-column{width:98px}.sensor-chip{max-width:94px}.entry-icon{min-height:110px}.entry-icon svg{max-width:150px}.hud{top:12px;right:12px}.hud-data{font-size:15px;padding:5px 9px}.hud-loc{font-size:10px;padding:3px 8px}}
 
-  /* Modern Mode Navigation & iOS/macOS Liquid Bubble Transition */
-  .tabs { position: relative; isolation:isolate; display: flex; min-height:72px; background: rgba(255, 255, 255, 0.03); padding: 6px; border-radius: 20px; gap: 6px; overflow: visible; scrollbar-width: none; margin-bottom: 20px; border: 1px solid rgba(255, 255, 255, 0.08); z-index: 1; box-shadow: inset 0 1px 2px rgba(255,255,255,0.05), 0 8px 32px rgba(0,0,0,0.25); }
+  /* Motion Liquid Dock Navigation */
+  .tabs,
+  .tabs.argus-liquid-dock {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    min-height: 76px;
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.03) 55%, rgba(45, 212, 191, 0.05) 100%);
+    padding: 8px 10px;
+    border-radius: 26px;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: visible;
+    scrollbar-width: none;
+    margin-bottom: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    z-index: 1;
+    backdrop-filter: blur(28px) saturate(190%);
+    -webkit-backdrop-filter: blur(28px) saturate(190%);
+    box-shadow:
+      0 20px 44px -14px rgba(0, 0, 0, 0.62),
+      inset 0 1px 0 rgba(255, 255, 255, 0.42),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+  }
   .tabs::-webkit-scrollbar { display: none; }
-  .tab { position: relative; flex: 1 1 0px; min-width: 0; min-height:60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 14px; padding: 10px 4px; font-size: 11px; font-weight: 800; color: rgba(255, 255, 255, 0.6); transition: color 0.35s cubic-bezier(0.16, 1, 0.3, 1), transform 0.18s ease; cursor: pointer; border: none !important; outline: none; background: transparent !important; box-shadow: none !important; z-index: 2; user-select: none; -webkit-tap-highlight-color: transparent; }
-  .tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
-  .tab:hover { color: #fff; }
-  .tab:active:not(:disabled) { transform: scale(0.92); }
-  .tab.active { color: #fff !important; background: transparent !important; box-shadow: none !important; transform: none !important; }
-
-  .tab-bubble {
+  .dock-lens {
     position: absolute;
     top: 6px;
     bottom: 6px;
     left: 0;
-    height: calc(100% - 12px);
-    border-radius: 14px;
+    width: 78px;
+    border-radius: 20px;
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0;
+    background: radial-gradient(circle at 50% 25%, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.08) 58%, rgba(94, 234, 212, 0.05) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.36);
+    box-shadow:
+      inset 0 1.5px 2px rgba(255, 255, 255, 0.55),
+      inset 0 -2px 6px rgba(0, 0, 0, 0.22),
+      0 10px 24px rgba(0, 0, 0, 0.28);
+    backdrop-filter: blur(14px) saturate(180%);
+    -webkit-backdrop-filter: blur(14px) saturate(180%);
+    transition: opacity 0.22s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), width 0.22s ease;
+  }
+  .tabs.is-pointer-active .dock-lens { opacity: 1; }
+  .tab {
+    position: relative;
+    flex: 1 0 auto;
+    min-width: max-content;
+    min-height: 60px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    border-radius: 20px;
+    padding: 9px 13px;
+    font-size: 11.5px;
+    font-weight: 750;
+    letter-spacing: 0.01em;
+    color: rgba(241, 245, 249, 0.72);
+    transition: color 0.3s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.22, 1.35, 0.36, 1);
+    cursor: pointer;
+    border: none !important;
+    outline: none;
+    background: transparent !important;
+    box-shadow: none !important;
+    z-index: 2;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tab .tab-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    line-height: 1;
+    transition: transform 0.22s cubic-bezier(0.22, 1.4, 0.36, 1), filter 0.22s ease;
+    transform: translateY(calc(var(--dock-lift, 0) * -1px)) scale(var(--dock-scale, 1));
+    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
+  }
+  .tab-label { max-width: none; overflow: visible; text-overflow: clip; white-space: nowrap; text-align: center; }
+  .tab:hover { color: #ffffff; }
+  .tab:active:not(:disabled) { transform: scale(0.94); }
+  .tab.active { color: #ffffff !important; background: transparent !important; box-shadow: none !important; transform: none !important; }
+
+  .tab-bubble {
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    left: 0;
+    height: calc(100% - 16px);
+    border-radius: 20px;
     z-index: 1;
     pointer-events: none;
     will-change: transform, width, background, box-shadow;
-    backdrop-filter: blur(20px) saturate(180%);
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
-    border: 1px solid rgba(255, 255, 255, 0.32);
+    backdrop-filter: blur(22px) saturate(195%);
+    -webkit-backdrop-filter: blur(22px) saturate(195%);
+    border: 1px solid rgba(255, 255, 255, 0.42);
     transition:
-      transform 0.48s cubic-bezier(0.34, 1.56, 0.64, 1),
-      width 0.45s cubic-bezier(0.34, 1.56, 0.64, 1),
-      background 0.45s cubic-bezier(0.4, 0, 0.2, 1),
-      box-shadow 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+      transform 0.46s cubic-bezier(0.34, 1.45, 0.64, 1),
+      width 0.42s cubic-bezier(0.34, 1.45, 0.64, 1),
+      background 0.4s cubic-bezier(0.4, 0, 0.2, 1),
+      box-shadow 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .tab-bubble.bubble-zones {
+    background: linear-gradient(145deg, rgba(45, 212, 191, 0.52), rgba(13, 148, 136, 0.48));
+    box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 0.55), 0 8px 24px rgba(45, 212, 191, 0.34), 0 2px 8px rgba(0, 0, 0, 0.25);
+  }
+  .tab-bubble.bubble-voice {
+    background: linear-gradient(145deg, rgba(56, 189, 248, 0.54), rgba(37, 99, 235, 0.48));
+    box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 0.55), 0 8px 24px rgba(56, 189, 248, 0.36), 0 2px 8px rgba(0, 0, 0, 0.25);
   }
   .tab-bubble.bubble-disarmed {
-    background: linear-gradient(135deg, rgba(34, 197, 94, 0.95), rgba(21, 128, 61, 0.92));
-    box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.55), 0 8px 24px rgba(34, 197, 94, 0.42), 0 2px 8px rgba(0, 0, 0, 0.25);
+    background: linear-gradient(145deg, rgba(52, 211, 153, 0.58), rgba(16, 185, 129, 0.48));
+    box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 0.58), 0 8px 24px rgba(34, 197, 94, 0.38), 0 2px 8px rgba(0, 0, 0, 0.25);
   }
   .tab-bubble.bubble-home {
-    background: linear-gradient(135deg, rgba(245, 158, 11, 0.95), rgba(217, 119, 6, 0.92));
-    box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.55), 0 8px 24px rgba(245, 158, 11, 0.42), 0 2px 8px rgba(0, 0, 0, 0.25);
+    background: linear-gradient(145deg, rgba(251, 191, 36, 0.56), rgba(217, 119, 6, 0.5));
+    box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 0.58), 0 8px 24px rgba(245, 158, 11, 0.38), 0 2px 8px rgba(0, 0, 0, 0.25);
   }
   .tab-bubble.bubble-away {
-    background: linear-gradient(135deg, rgba(168, 85, 247, 0.96), rgba(126, 34, 206, 0.94));
-    box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.55), 0 8px 24px rgba(168, 85, 247, 0.48), 0 2px 8px rgba(0, 0, 0, 0.25);
+    background: linear-gradient(145deg, rgba(192, 132, 252, 0.58), rgba(126, 34, 206, 0.52));
+    box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 0.58), 0 8px 24px rgba(168, 85, 247, 0.42), 0 2px 8px rgba(0, 0, 0, 0.25);
   }
   .tab-bubble.bubble-night {
-    background: linear-gradient(135deg, rgba(59, 130, 246, 0.95), rgba(29, 78, 216, 0.92));
-    box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.55), 0 8px 24px rgba(59, 130, 246, 0.42), 0 2px 8px rgba(0, 0, 0, 0.25);
+    background: linear-gradient(145deg, rgba(96, 165, 250, 0.58), rgba(29, 78, 216, 0.52));
+    box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 0.58), 0 8px 24px rgba(59, 130, 246, 0.38), 0 2px 8px rgba(0, 0, 0, 0.25);
   }
   .tab-bubble.bubble-sos {
-    background: linear-gradient(135deg, rgba(220, 38, 38, 0.98), rgba(153, 27, 27, 0.95));
-    box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.55), 0 8px 26px rgba(220, 38, 38, 0.55), 0 2px 8px rgba(0, 0, 0, 0.25);
+    background: linear-gradient(145deg, rgba(248, 113, 113, 0.64), rgba(185, 28, 28, 0.56));
+    box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 0.58), 0 8px 26px rgba(220, 38, 38, 0.48), 0 2px 8px rgba(0, 0, 0, 0.25);
   }
 
 

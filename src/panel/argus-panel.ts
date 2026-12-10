@@ -3555,32 +3555,69 @@ class ArgusPanel extends HTMLElement {
       home:     this._t('mode_home'),
       away:     this._t('mode_away'),
       night:    this._t('mode_night'),
-      sos:      this._t('sos_config_title') || 'CONFIGURACIÓN SOS',
+      sos:      'SOS',
     };
 
     let bubble = tabs.querySelector('.tab-bubble');
     const existingButtons = tabs.querySelectorAll('.tab');
 
-    const tabsNeedRebuild = !bubble || existingButtons.length !== modes.length + 2
+    const tabsNeedRebuild = !bubble || !tabs.querySelector('.dock-lens') || existingButtons.length !== modes.length + 2
       || !tabs.querySelector('[data-mode-view="voice"]');
+    const isEnTabs = this._getCurrentLangCode() === 'en';
     if (tabsNeedRebuild) {
-      tabs.className = 'tabs';
-      const isEnTabs = this._getCurrentLangCode() === 'en';
+      tabs.className = 'tabs argus-liquid-dock';
       tabs.innerHTML = `
+        <div class="dock-lens" aria-hidden="true"></div>
         <div class="tab-bubble"></div>
         <button type="button" class="tab" data-mode-view="zones">
-          <span class="tab-icon" style="font-size:20px">🛡️</span>
+          <span class="tab-icon">🛡️</span>
           <span class="tab-label">${isEnTabs ? 'Zones' : 'Zonas'}</span>
         </button>
         <button type="button" class="tab" data-mode-view="voice"><span class="tab-icon">🔊</span><span class="tab-label">${isEnTabs ? 'Argus Voice' : 'Voz de Argus'}</span></button>
         ${modes.map(m => `
           <button type="button" class="tab ${m === this._mode ? 'active' : ''}" data-mode="${m}">
-            <span class="tab-icon" style="font-size: 20px;">${icons[m]}</span>
+            <span class="tab-icon">${icons[m]}</span>
             <span class="tab-label">${lbls[m]}</span>
           </button>
         `).join('')}
       `;
       bubble = tabs.querySelector('.tab-bubble');
+      const lens = tabs.querySelector('.dock-lens') as HTMLElement | null;
+      const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (lens && !reducedMotion) {
+        tabs.addEventListener('pointermove', (ev: PointerEvent) => {
+          if (this.classList.contains('argus-perf-essential')) return;
+          const dockRect = tabs.getBoundingClientRect();
+          const pointerX = ev.clientX - dockRect.left + tabs.scrollLeft;
+          tabs.classList.add('is-pointer-active');
+          let closestBtn: HTMLElement | null = null;
+          let minDist = Infinity;
+          tabs.querySelectorAll<HTMLElement>('.tab').forEach(btn => {
+            const center = btn.offsetLeft + btn.offsetWidth / 2;
+            const dist = Math.abs(pointerX - center);
+            if (dist < minDist) { minDist = dist; closestBtn = btn; }
+            const factor = Math.max(0, 1 - dist / 110);
+            const scale = (1 + factor * 0.22).toFixed(3);
+            const lift = (factor * 4.5).toFixed(2);
+            btn.style.setProperty('--dock-scale', scale);
+            btn.style.setProperty('--dock-lift', lift);
+          });
+          if (closestBtn) {
+            const target = closestBtn as HTMLElement;
+            const w = Math.max(56, Math.round(target.offsetWidth));
+            const x = Math.round(Math.max(6, Math.min(tabs.scrollWidth - w - 6, pointerX - w / 2)));
+            lens.style.width = `${w}px`;
+            lens.style.transform = `translate3d(${x}px, 0, 0)`;
+          }
+        });
+        tabs.addEventListener('pointerleave', () => {
+          tabs.classList.remove('is-pointer-active');
+          tabs.querySelectorAll<HTMLElement>('.tab').forEach(btn => {
+            btn.style.removeProperty('--dock-scale');
+            btn.style.removeProperty('--dock-lift');
+          });
+        });
+      }
       tabs.querySelector('[data-mode-view="zones"]')?.addEventListener('click', (e) => {
         e.preventDefault();
         const open = () => { this._modeView = 'zones'; this._renderModeTabs(); this._renderModeView(); };
@@ -3609,12 +3646,12 @@ class ArgusPanel extends HTMLElement {
     } else {
       existingButtons.forEach(btn => {
         const m = btn.dataset.mode;
-        if (m && lbls[m]) {
-          const lblSpan = btn.querySelector('.tab-label');
-          if (lblSpan && lblSpan.textContent !== lbls[m]) {
-            lblSpan.textContent = lbls[m];
-          }
-        }
+        const mv = btn.dataset.modeView;
+        const lblSpan = btn.querySelector('.tab-label');
+        if (!lblSpan) return;
+        if (mv === 'zones') lblSpan.textContent = isEnTabs ? 'Zones' : 'Zonas';
+        else if (mv === 'voice') lblSpan.textContent = isEnTabs ? 'Argus Voice' : 'Voz de Argus';
+        else if (m && lbls[m] && lblSpan.textContent !== lbls[m]) lblSpan.textContent = lbls[m];
       });
     }
 
