@@ -2703,6 +2703,45 @@
   font-weight: 700;
 }
 
+:host .argus-voice-detail-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 10px;
+}
+
+:host .argus-voice-detail-pill {
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #e2e8f0 !important;
+}
+
+:host .argus-voice-detail-pill.is-active {
+  background: rgba(45, 212, 191, 0.2) !important;
+  border-color: rgba(94, 234, 212, 0.55) !important;
+  color: #ffffff !important;
+}
+
+:host .argus-voice-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0 10px;
+}
+
+:host .argus-voice-quick-btn {
+  padding: 5px 10px;
+  border-radius: 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 :host(:not(.argus-contrast-high):not(.argus-perf-essential)) .btn,
 :host(:not(.argus-contrast-high):not(.argus-perf-essential)) .ghost,
 :host(:not(.argus-contrast-high):not(.argus-perf-essential)) .profile-btn,

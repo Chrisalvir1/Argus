@@ -79,6 +79,38 @@ class VoiceMessageRulesTests(unittest.TestCase):
         self.assertIn('1 sensor', text)
         self.assertNotIn('zona', text)
 
+    def test_zones_only_mentions_closed_zone_and_remaining_open_zone_only(self):
+        zones = [
+            {'id': 'z1', 'number': 1, 'area': 'Entrada', 'modes': ['home'], 'entity_ids': ['binary_sensor.door']},
+            {'id': 'z2', 'number': 2, 'area': 'Cocina', 'modes': ['home'], 'entity_ids': ['binary_sensor.win']},
+            {'id': 'z3', 'number': 3, 'area': 'Patio', 'modes': ['home'], 'entity_ids': ['binary_sensor.patio']},
+        ]
+        entities = {
+            'binary_sensor.door': entity('off', friendly_name='Puerta'),
+            'binary_sensor.win': entity('on', friendly_name='Ventana'),
+            'binary_sensor.patio': entity('off', friendly_name='Patio'),
+        }
+        rule = {'zone_ids': ['z1', 'z2', 'z3'], 'states': ['recently_closed', 'open'], 'detail_mode': 'zones_only'}
+        text = rules.build_rule_message('', rule, zones, entities, mode='home', closed=['binary_sensor.door'], lang='es')
+        self.assertIn('Zona cerrada: Zona de Entrada', text)
+        self.assertIn('Falta 1 zona por cerrar: Zona de Cocina', text)
+        self.assertNotIn('Patio', text)
+        self.assertNotIn('Puerta', text)
+        self.assertNotIn('Ventana', text)
+
+    def test_important_sensors_filter_restricts_named_sensors(self):
+        zones = [
+            {'id': 'z1', 'number': 1, 'area': 'Entrada', 'modes': ['home'], 'entity_ids': ['binary_sensor.door', 'binary_sensor.aux']},
+        ]
+        entities = {
+            'binary_sensor.door': entity('on', friendly_name='Puerta Principal'),
+            'binary_sensor.aux': entity('on', friendly_name='Sensor Secundario'),
+        }
+        rule = {'zone_ids': ['z1'], 'states': ['open'], 'detail_mode': 'zones_and_sensors', 'sensor_ids': ['binary_sensor.door']}
+        text = rules.build_rule_message('', rule, zones, entities, mode='home', lang='es')
+        self.assertIn('Puerta Principal', text)
+        self.assertNotIn('Sensor Secundario', text)
+
 class VoiceRuleRuntimeTests(unittest.IsolatedAsyncioTestCase):
     async def test_live_values_and_mode_scope_are_applied_before_speech(self):
         import ast

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 STATES = {'open', 'closed', 'unavailable', 'battery_low', 'recently_closed', 'recently_opened'}
+DETAIL_MODES = {'zones_only', 'zones_and_sensors', 'phrase_only'}
 ACTIVE = {'on', 'open', 'opening', 'unlocked', 'motion', 'detected', 'active', 'triggered', 'vibration', 'recording'}
 IDLE = {'off', 'closed', 'locked', 'clear', 'idle', 'standby'}
 
@@ -11,34 +12,136 @@ def validate_rules(value, message_keys, zone_ids):
         raise ValueError('Aviso no válido')
     result = {}
     for key, rule in value.items():
-        if not isinstance(rule, dict) or set(rule) - {'zone_ids', 'states'}:
+        if not isinstance(rule, dict) or set(rule) - {'zone_ids', 'states', 'detail_mode', 'sensor_ids'}:
             raise ValueError('Configuración de aviso no válida')
         selected, states = rule.get('zone_ids'), rule.get('states', [])
+        detail_mode = rule.get('detail_mode')
+        sensor_ids = rule.get('sensor_ids')
         if selected is not None and (not isinstance(selected, list) or len(selected) > 100 or any(not isinstance(z, str) or z not in zone_ids for z in selected)):
             raise ValueError('Selecciona zonas existentes')
         if not isinstance(states, list) or len(states) > len(STATES) or any(not isinstance(s, str) or s not in STATES for s in states):
             raise ValueError('Estado de aviso no válido')
-        result[key] = {'zone_ids': None if selected is None else list(dict.fromkeys(selected)), 'states': list(dict.fromkeys(states))}
+        if detail_mode is not None and (not isinstance(detail_mode, str) or detail_mode not in DETAIL_MODES):
+            raise ValueError('Nivel de detalle no válido')
+        if sensor_ids is not None and (not isinstance(sensor_ids, list) or len(sensor_ids) > 500 or any(not isinstance(s, str) or not s for s in sensor_ids)):
+            raise ValueError('Sensores de aviso no válidos')
+        cleaned = {'zone_ids': None if selected is None else list(dict.fromkeys(selected)), 'states': list(dict.fromkeys(states))}
+        if detail_mode is not None:
+            cleaned['detail_mode'] = detail_mode
+        if sensor_ids is not None:
+            cleaned['sensor_ids'] = list(dict.fromkeys(sensor_ids))
+        result[key] = cleaned
     return result
+
+
+def _join_list(items, spanish):
+    items = [str(item) for item in items if item]
+    if len(items) < 2:
+        return items[0] if items else ''
+    conj = 'y' if spanish else 'and'
+    if len(items) == 2:
+        return f'{items[0]} {conj} {items[1]}'
+    return f"{', '.join(items[:-1])} {conj} {items[-1]}"
+
+
+def _build_zones_only_message(phrase, filters, zones, entities, *, eligible=None, closed=(), opened=(), spanish=True):
+    """Smart zone-level summary: only announce newly closed zones and remaining open zones."""
+    open_zones = []
+    just_closed_zones = []
+    just_opened_zones = []
+    unavailable_zones = []
+    for zone in zones:
+        zone_id = zone.get('id')
+        if zone_id == '__mode_sensors__':
+            continue
+        zone_label = str(zone.get('area') or '').strip()
+        zone_name = f"{'Zona de ' if spanish else 'Zone '}{zone_label}" if zone_label else f"{'Zona ' if spanish else 'Zone '}{zone.get('number') or zone_id}"
+        eids = [eid for eid in zone.get('entity_ids', []) if eligible is None or eid in eligible]
+        if not eids:
+            continue
+        any_open = False
+        any_unavail = False
+        any_closed_transition = False
+        any_opened_transition = False
+        for eid in eids:
+            entity = entities.get(eid)
+            state = str(getattr(entity, 'state', 'unavailable')).lower()
+            available = state not in {'unknown', 'unavailable', 'offline'}
+            security = eid.startswith(('binary_sensor.', 'lock.', 'cover.'))
+            if not available:
+                any_unavail = True
+            elif security and state in ACTIVE:
+                any_open = True
+                if eid in opened:
+                    any_opened_transition = True
+            elif security and state in IDLE and eid in closed:
+                any_closed_transition = True
+        if any_open:
+            open_zones.append(zone_name)
+        if any_unavail and 'unavailable' in filters:
+            unavailable_zones.append(zone_name)
+        if any_closed_transition and not any_open and 'recently_closed' in filters:
+            just_closed_zones.append(zone_name)
+        if any_opened_transition and 'recently_opened' in filters:
+            just_opened_zones.append(zone_name)
+
+    parts = []
+    if just_closed_zones:
+        label = _join_list(just_closed_zones, spanish)
+        if spanish:
+            parts.append(f"{'Zona cerrada' if len(just_closed_zones) == 1 else 'Zonas cerradas'}: {label}")
+        else:
+            parts.append(f"{'Zone closed' if len(just_closed_zones) == 1 else 'Zones closed'}: {label}")
+    if just_opened_zones and 'open' not in filters:
+        label = _join_list(just_opened_zones, spanish)
+        parts.append(f"{'Zona abierta' if spanish else 'Zone opened'}: {label}")
+    if 'open' in filters:
+        if open_zones:
+            label = _join_list(open_zones, spanish)
+            n = len(open_zones)
+            if spanish:
+                parts.append(f"{'Falta 1 zona por cerrar' if n == 1 else f'Faltan {n} zonas por cerrar'}: {label}")
+            else:
+                parts.append(f"{'1 zone left to close' if n == 1 else f'{n} zones left to close'}: {label}")
+        else:
+            parts.append('Todas las zonas seleccionadas están cerradas' if spanish else 'All selected zones are closed')
+    if unavailable_zones:
+        label = _join_list(unavailable_zones, spanish)
+        parts.append(f"{'Sin conexión' if spanish else 'Offline'}: {label}")
+
+    summary = '. '.join(parts) + '.' if parts else ('No hay novedades en las zonas seleccionadas.' if spanish else 'No updates in the selected zones.')
+    phrase = str(phrase or '').strip()
+    return (phrase.rstrip('. ') + '. ' if phrase else '') + summary
 
 
 def build_rule_message(phrase, rule, zones, entities, *, mode='', eligible=None, closed=(), opened=(), lang='es'):
     """Count matching sensors once, using current HA states and explicit transitions."""
     selected = rule.get('zone_ids')
     filters = set(rule.get('states', []))
+    detail_mode = rule.get('detail_mode') or 'zones_and_sensors'
+    important_sensors = set(rule.get('sensor_ids')) if isinstance(rule.get('sensor_ids'), list) else None
     spanish = lang == 'es'
-    if not filters:
+    if detail_mode == 'phrase_only' or not filters:
         return str(phrase or '').strip()
+    filtered_zones = [
+        zone for zone in zones
+        if zone.get('enabled', True) is not False
+        and (selected is None or zone.get('id') in selected)
+        and (not mode or mode == 'disarmed' or mode in zone.get('modes', []))
+    ]
+    if detail_mode == 'zones_only':
+        return _build_zones_only_message(
+            phrase, filters, filtered_zones, entities,
+            eligible=eligible, closed=closed, opened=opened, spanish=spanish,
+        )
     seen = set()
     matched_zones = set()
     descriptions = []
-    for zone in zones:
-        if zone.get('enabled', True) is False or (selected is not None and zone.get('id') not in selected):
-            continue
-        if mode and mode != 'disarmed' and mode not in zone.get('modes', []):
-            continue
+    for zone in filtered_zones:
         for entity_id in zone.get('entity_ids', []):
             if entity_id in seen or (eligible is not None and entity_id not in eligible):
+                continue
+            if important_sensors is not None and entity_id not in important_sensors:
                 continue
             seen.add(entity_id)
             entity = entities.get(entity_id)
