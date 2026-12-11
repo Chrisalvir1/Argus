@@ -184,6 +184,42 @@ class ZoneUpgradeMigrationTests(unittest.TestCase):
         self.assertEqual(result["zones_saved"], default_zones())
         self.assertTrue(result["zones_initialized"])
 
+    def test_upgrade_migrates_old_tts_templates_and_rules_to_sensors_only_once(self):
+        legacy_payload = {
+            "first_run": False,
+            "zones": [],
+            "arming_voice": {
+                "arming_voice_enabled": True,
+                "arming_voice_tts_entity": "tts.google_translate",
+                "arming_voice_media_players": ["media_player.salon"],
+                "arming_voice_message_start": "Plantilla vieja de zonas",
+                "arming_voice_message_disarmed": "Argus de seguridad desarmado.",
+            },
+            "voice_message_rules": {
+                "arming_voice_message_start": {
+                    "zone_ids": ["z1"],
+                    "states": ["open"],
+                    "detail_mode": "zones_and_sensors",
+                }
+            },
+        }
+        result = self.upgrade(None, legacy_payload)
+        self.assertTrue(result["tts_v385_sensors_only_migrated"])
+        self.assertTrue(result["arming_voice"]["arming_voice_enabled"])
+        self.assertEqual(result["arming_voice"]["arming_voice_tts_entity"], "tts.google_translate")
+        self.assertEqual(result["arming_voice"]["arming_voice_media_players"], ["media_player.salon"])
+        self.assertEqual(result["arming_voice"]["arming_voice_message_start"], "")
+        self.assertEqual(result["arming_voice"]["arming_voice_message_disarmed"], "")
+        self.assertEqual(result["voice_message_rules"]["arming_voice_message_start"]["detail_mode"], "sensors_only")
+        self.assertIsNone(result["voice_message_rules"]["arming_voice_message_start"]["zone_ids"])
+
+        # Subsequent manual edits after migration are preserved
+        result["voice_message_rules"]["arming_voice_message_start"]["detail_mode"] = "zones_only"
+        result["arming_voice"]["arming_voice_message_start"] = "Texto manual"
+        reloaded = self.upgrade(None, result)
+        self.assertEqual(reloaded["voice_message_rules"]["arming_voice_message_start"]["detail_mode"], "zones_only")
+        self.assertEqual(reloaded["arming_voice"]["arming_voice_message_start"], "Texto manual")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1042,7 +1042,7 @@ async def ws_argus_get_voice_config(hass, connection, msg) -> None:
         CONF_ARMING_VOICE_MESSAGE_ALARM_SENSOR_CLOSED: "msg_alarm_sensor_closed",
     }
     default_messages = {field: translate(language, key) for field, key in default_message_keys.items()}
-    default_messages["arming_voice_message_disarmed"] = "Argus de seguridad desarmado." if language == "es" else "Argus security disarmed."
+    default_messages["arming_voice_message_disarmed"] = "Argus desarmado." if language == "es" else "Argus disarmed."
     mode = msg.get("mode", "")
     assigned_zones = []
     if mode in {"", "disarmed", "home", "away", "night"}:
