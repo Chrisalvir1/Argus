@@ -2524,6 +2524,12 @@
   pointer-events: none !important;
   transform: translateY(-14px) !important;
 }
+:host(.fullscreen-active) .hero.argus-floating-topbar {
+  display: none !important;
+}
+:host:has(.entry.ios-fullscreen) .hero.argus-floating-topbar {
+  display: none !important;
+}
 :host .hero.argus-floating-topbar .hero-left {
   display: flex !important;
   flex-direction: row !important;
