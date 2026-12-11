@@ -92,8 +92,8 @@ class VoiceMessageRulesTests(unittest.TestCase):
         }
         rule = {'zone_ids': ['z1', 'z2', 'z3'], 'states': ['recently_closed', 'open'], 'detail_mode': 'zones_only'}
         text = rules.build_rule_message('', rule, zones, entities, mode='home', closed=['binary_sensor.door'], lang='es')
-        self.assertIn('Zona cerrada: Zona de Entrada', text)
-        self.assertIn('Falta 1 zona por cerrar: Zona de Cocina', text)
+        self.assertIn('Zona de Entrada cerrada', text)
+        self.assertIn('Falta Zona de Cocina', text)
         self.assertNotIn('Patio', text)
         self.assertNotIn('Puerta', text)
         self.assertNotIn('Ventana', text)
@@ -121,14 +121,14 @@ class VoiceMessageRulesTests(unittest.TestCase):
         }
         rule = {'zone_ids': ['z1'], 'states': ['recently_closed', 'open'], 'detail_mode': 'sensors_only'}
         text = rules.build_rule_message('', rule, zones, entities, mode='home', closed=['binary_sensor.door'], lang='es')
-        self.assertIn('Se cerró Puerta Principal', text)
-        self.assertIn('Falta 1 sensor por cerrar: Ventana Cocina', text)
+        self.assertIn('Puerta Principal cerrado', text)
+        self.assertIn('Falta Ventana Cocina', text)
         self.assertNotIn('Entrada', text)
         self.assertNotIn('Zona', text)
 
         entities['binary_sensor.door'] = entity('on', friendly_name='Puerta Principal')
         text_plural = rules.build_rule_message('', rule, zones, entities, mode='home', lang='es')
-        self.assertIn('Faltan 2 sensores por cerrar: Puerta Principal y Ventana Cocina', text_plural)
+        self.assertIn('Faltan 2 sensores: Puerta Principal y Ventana Cocina', text_plural)
 
 class VoiceRuleRuntimeTests(unittest.IsolatedAsyncioTestCase):
     async def test_live_values_and_mode_scope_are_applied_before_speech(self):

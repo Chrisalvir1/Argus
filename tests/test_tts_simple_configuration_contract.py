@@ -65,11 +65,11 @@ class TestTtsSimpleConfigurationContract(unittest.TestCase):
         self.assertIn('f"Zona de {area}" if area else "Zona sin área"', voice)
         self.assertIn('"pending": "sigue abierto"', voice)
         self.assertIn('if current or committed or (previous and not current)', voice)
-        self.assertIn('"msg_complete": "Todas las zonas están cerradas. Argus procede a armarse en modo {mode}."', translations)
-        self.assertIn('"msg_start": "Argus todavía no puede armarse en modo {mode}. Hay {zone_count_label} con {sensor_count_label} {sensor_open_agreement}:', translations)
-        self.assertIn('"msg_remaining": "{closed}. Todavía hay {zone_count_label} con {sensor_count_label} {sensor_open_agreement}:', translations)
-        self.assertIn('"msg_alarm_sensor_closed": "{closed}. {open_status}', translations)
-        self.assertIn('"msg_armed": "Argus ya está armado en modo {mode}."', translations)
+        self.assertIn('"msg_complete": "Todos los sensores cerrados. Argus armado en modo {mode}."', translations)
+        self.assertIn('"msg_start": "Argus no se pudo armar: {sensors}."', translations)
+        self.assertIn('"msg_remaining": "{closed}. Falta {sensors}."', translations)
+        self.assertIn('"msg_alarm_sensor_closed": "{closed}. Desactiva alarma Argus manualmente."', translations)
+        self.assertIn('"msg_armed": "Argus armado en modo {mode}."', translations)
         self.assertIn('values["open_status"] = (', voice)
         self.assertIn("_append_voice_sentence(message, _auto_open_summary", voice)
         self.assertIn("if closed and not _has_voice_placeholder(custom_template, \"closed\")", voice)
@@ -92,8 +92,8 @@ class TestTtsSimpleConfigurationContract(unittest.TestCase):
             sensor_count_label="3 sensores", sensor_open_agreement="abiertos",
             sensors="Zona de Cocina, sensor Puerta sigue abierto",
         )
-        self.assertIn("1 zona con 1 sensor abierto", one)
-        self.assertIn("2 zonas con 3 sensores abiertos", many)
+        self.assertIn("Argus no se pudo armar:", one)
+        self.assertIn("Zona de Cocina, sensor Puerta sigue abierto", many)
 
     def test_spoken_sensor_lists_use_y_before_the_last_zone(self):
         source = (ROOT / "custom_components/argus/arming_voice.py").read_text(encoding="utf-8")

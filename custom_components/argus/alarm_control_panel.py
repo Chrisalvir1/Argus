@@ -1905,6 +1905,8 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
             # when the exit delay has already elapsed and arming is about to commit
             # immediately, avoiding back-to-back conflicting voice messages.
             if open_sensors or not request["delay_elapsed"]:
+                if not open_sensors:
+                    request["announced_complete"] = True
                 await async_announce_arming_wait_update(
                     self.hass, self._config_entry, alarm_entity_id=self.entity_id,
                     target=request["target"].value, previous_open=previous_open, current_open=open_sensors,
@@ -1917,11 +1919,12 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
         if request is not self._arm_request or request["generation"] != self._arm_generation:
             return
         target = request["target"]
+        announced_complete = bool(request.get("announced_complete"))
         self._arm_request = None
         self._arming_target = None
-        await self._async_complete_arming(target)
+        await self._async_complete_arming(target, skip_voice=announced_complete)
 
-    async def _async_complete_arming(self, target: AlarmControlPanelState) -> None:
+    async def _async_complete_arming(self, target: AlarmControlPanelState, *, skip_voice: bool = False) -> None:
         """Commit an armed state and publish the completed transition."""
         import time as _time
         if self._alarm_state == target:
@@ -1938,9 +1941,9 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
         else:
             self._arm_lock_until = 0.0
 
-        self.hass.async_create_task(self._async_finish_arm(target, revision, actor_context, getattr(self, "_arm_output_origin", "service"), getattr(self, "_arm_output_actor_record", None)))
+        self.hass.async_create_task(self._async_finish_arm(target, revision, actor_context, getattr(self, "_arm_output_origin", "service"), getattr(self, "_arm_output_actor_record", None), skip_voice=skip_voice))
 
-    async def _async_finish_arm(self, target: AlarmControlPanelState, revision=None, actor_context=None, origin="service", actor_record=None) -> None:
+    async def _async_finish_arm(self, target: AlarmControlPanelState, revision=None, actor_context=None, origin="service", actor_record=None, *, skip_voice: bool = False) -> None:
         """Run persistence, integrations and notifications after arming commits."""
         def current():
             return self._alarm_state == target and (revision is None or revision == getattr(self, "_output_revision", None))
@@ -1973,10 +1976,11 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
         )
         if not current():
             return
-        self.hass.async_create_task(async_announce_arming_wait_update(
-            self.hass, self._config_entry, alarm_entity_id=self.entity_id,
-            target=mode, previous_open=[], current_open=[], committed=True, event_revision=revision,
-        ))
+        if not skip_voice:
+            self.hass.async_create_task(async_announce_arming_wait_update(
+                self.hass, self._config_entry, alarm_entity_id=self.entity_id,
+                target=mode, previous_open=[], current_open=[], committed=True, event_revision=revision,
+            ))
         _LOGGER.info("Argus: Armado → %s", target)
         if not current():
             return
