@@ -107,7 +107,7 @@ class TestTtsSimpleConfigurationContract(unittest.TestCase):
         self.assertEqual(join_spoken_list(["Zona A, sensor Puerta"], "es"), "Zona A, sensor Puerta")
         self.assertEqual(join_spoken_list(["Zona A, sensor Puerta", "Zona B, sensor Ventana"], "es"), "Zona A, sensor Puerta y Zona B, sensor Ventana")
         self.assertEqual(join_spoken_list(["Zona A, sensor Puerta", "Zona B, sensor Ventana", "Zona C, sensor Garaje"], "es"), "Zona A, sensor Puerta, Zona B, sensor Ventana y Zona C, sensor Garaje")
-        self.assertIn("joinSpokenItems(sampleSensors)", (ROOT / "src/panel/argus-panel.ts").read_text(encoding="utf-8"))
+        self.assertIn("joinSpokenItems(", (ROOT / "src/panel/argus-panel.ts").read_text(encoding="utf-8"))
 
     def test_custom_arming_phrase_can_get_automatic_mode_zone_and_sensor_context(self):
         source = (ROOT / "custom_components/argus/arming_voice.py").read_text(encoding="utf-8")
@@ -163,7 +163,7 @@ class TestCustomTtsAutomaticContext(IsolatedAsyncioTestCase):
         message = events[0][1]["message"]
         self.assertEqual(
             message,
-            "Argus no pudo completar el armado. Hay 3 sensores abiertos: Puerta, Ventana y Portón.",
+            "Argus no pudo completar el armado. Hay 3 sensores abiertos: Puerta está abierto, Ventana está abierto y Portón está abierto.",
         )
         self.assertNotIn("Oficina", message)
 

@@ -4520,18 +4520,18 @@ class ArgusPanel extends HTMLElement {
           zone_count_label: countLabel(exampleZoneCount, 'zona', 'zonas'),
           sensor_count_label: countLabel(exampleRows.length, 'sensor', 'sensores'),
           sensor_open_agreement: exampleRows.length === 1 ? 'abierto' : 'abiertos',
-          sensors: joinSpokenItems(sampleSensors) || 'ninguno',
-          closed: exampleRows[0] ? `${exampleRows[0].spokenName} se cerró` : 'el sensor de la zona se cerró',
-          opened: exampleRows[0] ? `${exampleRows[0].spokenName} se abrió` : 'el sensor de la zona se abrió',
-          sensor: exampleRows[0] ? `${exampleRows[0].spokenName} abierto` : 'el sensor que se abra',
+          sensors: joinSpokenItems(exampleRows.map((row: any) => `${row.name} ${isEnVoice ? 'is open' : 'está abierto'}`)) || 'ninguno',
+          closed: exampleRows[0] ? `${exampleRows[0].name} ${isEnVoice ? 'closed' : 'cerrado'}` : (isEnVoice ? 'Sensor closed' : 'Sensor cerrado'),
+          opened: exampleRows[0] ? `${exampleRows[0].name} ${isEnVoice ? 'opened' : 'abierto'}` : (isEnVoice ? 'Sensor opened' : 'Sensor abierto'),
+          sensor: exampleRows[0] ? exampleRows[0].name : (isEnVoice ? 'sensor' : 'el sensor'),
           mode: modeName,
           home: 'hogar',
           source: isEnVoice ? 'user' : 'usuario',
           open_status: exampleRows.length
             ? (isEnVoice
-              ? `${exampleZoneCount} zones open.`
-              : `Hay ${countLabel(exampleZoneCount, 'zona', 'zonas')} con ${countLabel(exampleRows.length, 'sensor', 'sensores')} ${exampleRows.length === 1 ? 'abierto' : 'abiertos'}.`)
-            : (isEnVoice ? 'All zones closed.' : 'Ya no quedan sensores abiertos.'),
+              ? `${exampleRows.length} open.`
+              : `Faltan: ${joinSpokenItems(exampleRows.map((row: any) => row.name))}.`)
+            : (isEnVoice ? 'No sensors remain open.' : 'Ya no quedan sensores abiertos.'),
         };
         const previewDefault = (key: string) => {
           const eventMessage = key === 'arming_voice_message_triggered' || key === 'arming_voice_message_additional_triggered';
@@ -4559,18 +4559,18 @@ class ArgusPanel extends HTMLElement {
               zone_count_label: countLabel(remainingZones, 'zona', 'zonas'),
               sensor_count_label: countLabel(remainingRows.length, 'sensor', 'sensores'),
               sensor_open_agreement: remainingRows.length === 1 ? 'abierto' : 'abiertos',
-              sensors: joinSpokenItems(remainingRows.map((row: any) => `${row.spokenName} sigue abierto`)) || 'ninguno',
-              closed: closedRow ? `${closedRow.spokenName} se cerró` : 'el sensor de la zona se cerró',
-              sensor: closedRow ? `${closedRow.spokenName} se cerró` : 'el sensor de la zona se cerró',
+              sensors: joinSpokenItems(remainingRows.map((row: any) => row.name)) || 'ninguno',
+              closed: closedRow ? `${closedRow.name} ${isEnVoice ? 'closed' : 'cerrado'}` : (isEnVoice ? 'Sensor closed' : 'Sensor cerrado'),
+              sensor: closedRow ? `${closedRow.name} ${isEnVoice ? 'closed' : 'cerrado'}` : (isEnVoice ? 'Sensor closed' : 'Sensor cerrado'),
               open_status: remainingRows.length
-                ? `Hay ${countLabel(remainingZones, 'zona', 'zonas')} con ${countLabel(remainingRows.length, 'sensor', 'sensores')} ${remainingRows.length === 1 ? 'abierto' : 'abiertos'}: ${joinSpokenItems(remainingRows.map((row: any) => `${row.spokenName} sigue abierto`))}.`
-                : 'Ya no quedan sensores abiertos.',
+                ? (isEnVoice ? `Remaining open: ${joinSpokenItems(remainingRows.map((row: any) => row.name))}.` : `Faltan: ${joinSpokenItems(remainingRows.map((row: any) => row.name))}.`)
+                : (isEnVoice ? 'No sensors remain open.' : 'Ya no quedan sensores abiertos.'),
               }
             : eventMessage
               ? {
                 ...sampleValues,
-                sensors: joinSpokenItems(sampleAlarmSensors) || 'ninguno',
-                sensor: sampleAlarmSensors[0] || 'el sensor que se abra',
+                sensors: joinSpokenItems(exampleRows.map((row: any) => row.name)) || 'ninguno',
+                sensor: exampleRows[0]?.name || (isEnVoice ? 'sensor' : 'el sensor'),
               }
               : sampleValues;
           return this._escapeHtml(String(defaultMessages[key] || ''))
@@ -4624,7 +4624,7 @@ class ArgusPanel extends HTMLElement {
                 <details><summary>${isEnVoice ? 'View default example (simulated)' : 'Ver ejemplo predeterminado (simulado)'}</summary><p>${previewDefault(key)}</p></details>
                 <label><input type="checkbox" data-message-default="${key}" ${hasCustom ? '' : 'checked'}> ${isEnVoice ? 'Use default message' : 'Usar mensaje predeterminado'}</label>
                 <div data-message-editor="${key}" style="display:${hasCustom ? 'block' : 'none'}">
-                  <label>${isEnVoice ? 'Your phrase' : 'Tu frase'}<textarea data-voice="${key}" maxlength="500" rows="2" placeholder="${isEnVoice ? 'For example: Attention, please check the following' : 'Por ejemplo: Atención, revisa lo siguiente'}" style="display:block;width:100%;box-sizing:border-box">${this._escapeHtml(values[key] || '')}</textarea></label>
+                  <label>${isEnVoice ? 'Your phrase' : 'Tu frase'}<textarea data-voice="${key}" maxlength="500" rows="2" placeholder="${this._escapeHtml(String(defaultMessages[key] || (isEnVoice ? 'For example: Attention, please check the following' : 'Por ejemplo: Atención, revisa lo siguiente')))}" style="display:block;width:100%;box-sizing:border-box">${this._escapeHtml(values[key] || '')}</textarea></label>
                   <div class="argus-voice-quick-actions">
                     <button type="button" class="ghost argus-voice-quick-btn" data-voice-suggest="${key}">${isEnVoice ? '✨ Suggest phrase' : '✨ Usar frase sugerida'}</button>
                     <button type="button" class="ghost argus-voice-quick-btn" data-voice-clear="${key}">${isEnVoice ? '🧹 Clear' : '🧹 Limpiar'}</button>
@@ -4762,7 +4762,7 @@ class ArgusPanel extends HTMLElement {
             arming_voice_message_additional_triggered: 'Another sensor triggered during alarm.',
             arming_voice_message_alarm_sensor_closed: 'Sensor closed; alarm remains active.',
           };
-          textarea.value = (isEnVoice ? suggestedEn : suggestedEs)[key] || '';
+          textarea.value = String(defaultMessages[key] || (isEnVoice ? suggestedEn : suggestedEs)[key] || '');
           textarea.focus();
         }));
         body.querySelectorAll<HTMLButtonElement>('[data-voice-clear]').forEach(btn => btn.addEventListener('click', () => {
@@ -4802,6 +4802,7 @@ class ArgusPanel extends HTMLElement {
           const editor = body.querySelector(`[data-message-editor="${key}"]`) as HTMLElement | null;
           const textarea = editor?.querySelector('textarea');
           if (textarea && toggle.checked) textarea.value = '';
+          else if (textarea && !toggle.checked && !textarea.value.trim()) textarea.value = String(defaultMessages[key] || '');
           if (editor) editor.style.display = toggle.checked ? 'none' : 'block';
         }));
         body.querySelector('#argus-save-voice')?.addEventListener('click', async () => {

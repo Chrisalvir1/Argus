@@ -1901,16 +1901,12 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
         request["blocking_sensors"] = open_sensors
         self.async_write_ha_state()
         if request["wait_for_sensors"] and previous_open != open_sensors:
-            # Skip the intermediate "all sensors closed, arming soon" announcement
-            # when the exit delay has already elapsed and arming is about to commit
-            # immediately, avoiding back-to-back conflicting voice messages.
-            if open_sensors or not request["delay_elapsed"]:
-                if not open_sensors:
-                    request["announced_complete"] = True
-                await async_announce_arming_wait_update(
-                    self.hass, self._config_entry, alarm_entity_id=self.entity_id,
-                    target=request["target"].value, previous_open=previous_open, current_open=open_sensors,
-                )
+            if not open_sensors:
+                request["announced_complete"] = True
+            await async_announce_arming_wait_update(
+                self.hass, self._config_entry, alarm_entity_id=self.entity_id,
+                target=request["target"].value, previous_open=previous_open, current_open=open_sensors,
+            )
         if open_sensors or not request["delay_elapsed"] or (
             request["wait_for_sensors"] and self._open_blocking_sensors(request["target"])
         ):

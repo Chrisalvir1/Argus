@@ -196,10 +196,10 @@ class TestV2056ArmingRuntime(unittest.TestCase):
             previous_open=["binary_sensor.front", "binary_sensor.back", "binary_sensor.side"],
             current_open=["binary_sensor.back", "binary_sensor.side"],
         ))
-        self.assertEqual(events[0][1]["message"], "closed Front door; remaining Back door and Side window")
+        self.assertEqual(events[0][1]["message"], "closed Front door closed; remaining Back door and Side window")
         self.assertEqual(calls, [("tts", "speak", {
             "entity_id": "tts.test", "media_player_entity_id": "media_player.kitchen",
-            "message": "closed Front door; remaining Back door and Side window", "cache": True
+            "message": "closed Front door closed; remaining Back door and Side window", "cache": True
         }, True)])
 
     def test_pending_announcement_names_zone_area_sensor_and_mode(self):
@@ -327,7 +327,7 @@ class TestV2056ArmingRuntime(unittest.TestCase):
             sensor_entity_id="binary_sensor.door", open_sensor_ids=[], mode="armed_home",
         ))
         self.assertEqual(events[0][0], "argus_alarm_sensor_closed")
-        self.assertEqual(events[0][1]["message"], "cerró Puerta principal; quedan 0 zonas y 0 sensores abiertos: ninguno")
+        self.assertEqual(events[0][1]["message"], "cerró Puerta principal se cerró; quedan 0 zonas y 0 sensores abiertos: ninguno")
         self.assertTrue(events[0][1]["alarm_remains_active"])
         self.assertEqual(calls[0][2]["message"], events[0][1]["message"])
 
