@@ -89,22 +89,22 @@ def _build_zones_only_message(phrase, filters, zones, entities, *, eligible=None
     if just_closed_zones:
         label = _join_list(just_closed_zones, spanish)
         if spanish:
-            parts.append(f"{'Zona cerrada' if len(just_closed_zones) == 1 else 'Zonas cerradas'}: {label}")
+            parts.append(f"{label} {'cerrada' if len(just_closed_zones) == 1 else 'cerradas'}")
         else:
-            parts.append(f"{'Zone closed' if len(just_closed_zones) == 1 else 'Zones closed'}: {label}")
+            parts.append(f"{label} closed")
     if just_opened_zones and 'open' not in filters:
         label = _join_list(just_opened_zones, spanish)
-        parts.append(f"{'Zona abierta' if spanish else 'Zone opened'}: {label}")
+        parts.append(f"{label} {'abierta' if spanish else 'opened'}")
     if 'open' in filters:
         if open_zones:
             label = _join_list(open_zones, spanish)
             n = len(open_zones)
             if spanish:
-                parts.append(f"{'Falta 1 zona por cerrar' if n == 1 else f'Faltan {n} zonas por cerrar'}: {label}")
+                parts.append(f"{f'Falta {label}' if n == 1 else f'Faltan {n} zonas: {label}'}")
             else:
-                parts.append(f"{'1 zone left to close' if n == 1 else f'{n} zones left to close'}: {label}")
+                parts.append(f"{f'{label} left' if n == 1 else f'{n} zones left: {label}'}")
         else:
-            parts.append('Todas las zonas seleccionadas están cerradas' if spanish else 'All selected zones are closed')
+            parts.append('Todas las zonas cerradas' if spanish else 'All zones closed')
     if unavailable_zones:
         label = _join_list(unavailable_zones, spanish)
         parts.append(f"{'Sin conexión' if spanish else 'Offline'}: {label}")
@@ -156,13 +156,13 @@ def _build_sensors_only_message(phrase, filters, zones, entities, *, eligible=No
     if just_closed_names:
         joined = _join_list(just_closed_names, spanish)
         if spanish:
-            parts.append(f"{'Se cerró' if len(just_closed_names) == 1 else 'Se cerraron'} {joined}")
+            parts.append(f"{joined} {'cerrado' if len(just_closed_names) == 1 else 'cerrados'}")
         else:
             parts.append(f'{joined} closed')
     if just_opened_names and 'open' not in filters:
         joined = _join_list(just_opened_names, spanish)
         if spanish:
-            parts.append(f"{'Se abrió' if len(just_opened_names) == 1 else 'Se abrieron'} {joined}")
+            parts.append(f"{joined} {'fue abierto' if len(just_opened_names) == 1 else 'fueron abiertos'}")
         else:
             parts.append(f'{joined} opened')
     if 'open' in filters:
@@ -171,18 +171,18 @@ def _build_sensors_only_message(phrase, filters, zones, entities, *, eligible=No
             joined = _join_list(open_names, spanish)
             if 'recently_closed' in filters:
                 parts.append(
-                    (f'Falta 1 sensor por cerrar: {joined}' if n == 1 else f'Faltan {n} sensores por cerrar: {joined}')
+                    (f'Falta {joined}' if n == 1 else f'Faltan {n} sensores: {joined}')
                     if spanish else
-                    (f'1 sensor left to close: {joined}' if n == 1 else f'{n} sensors left to close: {joined}')
+                    (f'Left: {joined}' if n == 1 else f'{n} sensors left: {joined}')
                 )
             else:
                 parts.append(
-                    (f'1 sensor abierto: {joined}' if n == 1 else f'{n} sensores abiertos: {joined}')
+                    (f'{joined} está abierto' if n == 1 else f'{joined} abiertos')
                     if spanish else
-                    (f'1 open sensor: {joined}' if n == 1 else f'{n} open sensors: {joined}')
+                    (f'{joined} is open' if n == 1 else f'{joined} open')
                 )
         elif 'recently_closed' in filters or seen:
-            parts.append('Todos los sensores seleccionados están cerrados' if spanish else 'All selected sensors are closed')
+            parts.append('Todos los sensores cerrados' if spanish else 'All sensors closed')
     if closed_names and 'recently_closed' not in filters:
         n = len(closed_names)
         joined = _join_list(closed_names, spanish)
