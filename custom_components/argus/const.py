@@ -2,7 +2,7 @@
 from homeassistant.const import CONF_CODE as CONF_CODE, CONF_NAME as CONF_NAME
 DOMAIN = "argus"
 NAME = "Argus Home Hub"
-VERSION = "3.8.7"
+VERSION = "3.8.8"
 PLATFORMS = ["alarm_control_panel", "binary_sensor", "switch"]
 DATA_PANELS = "panels"
 CONF_ARMING_TIME = "arming_time"

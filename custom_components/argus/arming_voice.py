@@ -322,9 +322,23 @@ async def async_announce_arming_wait_update(hass, config_entry, *, alarm_entity_
               else:
                   info["spoken_name"] = f"{area or info['name']}, {info['name']}"
           else:
-              info["spoken_name"] = info["name"]
+              if status == "closed":
+                  info["spoken_name"] = f"{info['name']} {'cerrado' if lang == 'es' else 'closed'}"
+              elif status == "opened":
+                  info["spoken_name"] = f"{info['name']} {'abierto' if lang == 'es' else 'opened'}"
+              elif message_key == CONF_ARMING_VOICE_MESSAGE_START:
+                  info["spoken_name"] = f"{info['name']} {'está abierto' if lang == 'es' else 'is open'}"
+              else:
+                  info["spoken_name"] = info["name"]
       else:
-          info["spoken_name"] = info["name"]
+          if not use_zones and status == "closed":
+              info["spoken_name"] = f"{info['name']} {'cerrado' if lang == 'es' else 'closed'}"
+          elif not use_zones and status == "opened":
+              info["spoken_name"] = f"{info['name']} {'abierto' if lang == 'es' else 'opened'}"
+          elif not use_zones and message_key == CONF_ARMING_VOICE_MESSAGE_START:
+              info["spoken_name"] = f"{info['name']} {'está abierto' if lang == 'es' else 'is open'}"
+          else:
+              info["spoken_name"] = info["name"]
       return info
   current_info = [with_zone(e, status="pending") for e in current]
   prev_set, cur_set = set(previous), set(current)
@@ -510,7 +524,7 @@ async def async_announce_alarm_sensor_closed(hass, config_entry, *, alarm_entity
           if lang == "en":
               prefix = f"Zone {area}" if area else "Zone without an area"
               return f"{prefix}, sensor {info['name']} {status}"
-      return f"{info['name']} {status}" if use_zones else info["name"]
+      return f"{info['name']} {status}"
   if lang == "es":
       closed = format_sensor(sensor_entity_id, "se cerró")
       open_names = [format_sensor(e, "abierto") for e in open_sensor_ids]

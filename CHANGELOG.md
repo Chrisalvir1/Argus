@@ -1,3 +1,9 @@
+## [3.8.8] - 2026-12-10
+
+- **Armado en espera completo**: anuncia `{closed}. Falta {sensors}.` al cerrar sensores intermedios (incluyendo `cerrado`/`está abierto`) y anuncia `Todos los sensores cerrados. Argus armado en modo {mode}.` al cerrar el último sensor incluso sin retardo de salida (`arming_time = 0`).
+- **Cuadro de mensajes TTS actualizado**: los ejemplos simulados, los placeholders y la edición de mensajes personalizados ahora muestran directamente las frases predeterminadas actuales sin zonas, y al desmarcar `Usar mensaje predeterminado` rellenan la frase actual para editarla.
+- [Notas de versión](docs/RELEASE_NOTES_3.8.8.md)
+
 ## [3.8.7] - 2026-12-10
 
 - **Solo sensores por defecto en todo `arming_voice.py`**: elimina por completo los prefijos `Zona de ...` y conteos de zonas en los mensajes predeterminados de armado, sensores pendientes, alarma disparada y cierre de sensor mientras no se active explícitamente un modo con zonas.
