@@ -1,3 +1,9 @@
+## [3.8.5] - 2026-12-10
+
+- **Migración automática de TTS al actualizar**: limpia las plantillas de voz heredadas (`arming_voice_message_*`) y ajusta `voice_message_rules` a `sensors_only` una sola vez al actualizar, aplicando de inmediato las nuevas frases concisas sin zonas y conservando tus altavoces, motor TTS y cualquier ajuste manual posterior.
+- **Consistencia de desarmado en API/UI**: alinea el mensaje predeterminado de desarmado en `websocket_api.py` (`Argus desarmado.`).
+- [Notas de versión](docs/RELEASE_NOTES_3.8.5.md)
+
 ## [3.8.4] - 2026-12-10
 
 - **Interfaz Liquid Glass y WebGL2**: añade dock líquido WebGL2 con desplazamiento elástico para modos y vistas, barra superior flotante que se oculta automáticamente al abrir modales o entrar en pantalla completa, menús desplegables translúcidos oscuros y mejoras responsive en móvil y selector de perfil.

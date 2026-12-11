@@ -264,6 +264,21 @@ async def async_load_ui_data(hass: HomeAssistant, entry_id: str | None = None) -
                         away_sensors.append(s)
         changed = True
 
+    if not data.get("tts_v385_sensors_only_migrated"):
+        voice_cfg = data.get("arming_voice")
+        if isinstance(voice_cfg, dict):
+            for key in list(voice_cfg.keys()):
+                if key.startswith("arming_voice_message_"):
+                    voice_cfg[key] = ""
+        voice_rules = data.get("voice_message_rules")
+        if isinstance(voice_rules, dict):
+            for rule in voice_rules.values():
+                if isinstance(rule, dict):
+                    rule["detail_mode"] = "sensors_only"
+                    rule["zone_ids"] = None
+        data["tts_v385_sensors_only_migrated"] = True
+        changed = True
+
     if await _async_migrate_ui_pins(hass, data):
         changed = True
     if changed:
