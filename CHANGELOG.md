@@ -1,3 +1,11 @@
+## [3.8.6] - 2026-12-10
+
+- **Desarmado desde Apple Casa y sin doble anuncio**:
+  - Al desarmar desde HomeKit, anuncia únicamente `Argus desarmado desde Apple Casa.` (EN: `Argus disarmed from Apple Home.`).
+  - Al desarmar desde Home Assistant / Argus, anuncia únicamente `Argus desarmado por {perfil}.` (sin añadir `Modo anterior`).
+  - Al cancelar un armado en curso (`arming`), evita anunciar dos veces (`Argus cancelado de armarse` + `Argus desarmado`).
+- [Notas de versión](docs/RELEASE_NOTES_3.8.6.md)
+
 ## [3.8.5] - 2026-12-10
 
 - **Migración automática de TTS al actualizar**: limpia las plantillas de voz heredadas (`arming_voice_message_*`) y ajusta `voice_message_rules` a `sensors_only` una sola vez al actualizar, aplicando de inmediato las nuevas frases concisas sin zonas y conservando tus altavoces, motor TTS y cualquier ajuste manual posterior.

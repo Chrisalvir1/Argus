@@ -20,7 +20,7 @@ class GeneralVoiceDisarmTests(IsolatedAsyncioTestCase):
         async def disarm(*args, **kwargs):
             panel._alarm_state = after
         announce = AsyncMock()
-        namespace = {'original_disarm': disarm, 'AlarmControlPanelState': SimpleNamespace(DISARMED='disarmed'),
+        namespace = {'original_disarm': disarm, 'AlarmControlPanelState': SimpleNamespace(DISARMED='disarmed', ARMING='arming'),
                      'stop_repeat_alarm_voice': lambda panel: None, 'async_announce_disarmed': announce}
         exec(compile(ast.Module(body=[method], type_ignores=[]), '<disarm-wrapper>', 'exec'), namespace)
         await namespace['wrapped_disarm'](panel)
@@ -37,6 +37,9 @@ class GeneralVoiceDisarmTests(IsolatedAsyncioTestCase):
 
     async def test_already_disarmed_does_not_repeat(self):
         self.assertEqual(await self.run_transition('disarmed', 'disarmed'), 0)
+
+    async def test_arming_cancel_disarm_does_not_double_announce(self):
+        self.assertEqual(await self.run_transition('arming', 'disarmed'), 0)
 
     async def test_confirmed_disarm_keeps_previous_mode_and_verified_profile(self):
         await self.run_transition('armed_night', 'disarmed', context=SimpleNamespace(id='ctx', user_id='ha'), sources={'ctx': {'entity_id': 'alarm_control_panel.argus', 'source': 'Argus', 'profile_name': 'Chris'}})
@@ -69,7 +72,7 @@ class DisarmSpeechIdentityTests(IsolatedAsyncioTestCase):
 
     async def test_homekit_never_infers_a_person_from_service_account(self):
         text = await self.message(actor_source='HomeKit', actor_user_id='service', actor_profile_name='Untrusted')
-        self.assertIn('desde HomeKit', text)
+        self.assertIn('desde Apple Casa', text)
         self.assertNotIn('Untrusted', text)
         self.assertNotIn('Servicio', text)
 
@@ -87,7 +90,12 @@ class DisarmSpeechIdentityTests(IsolatedAsyncioTestCase):
               '_append_voice_sentence': lambda a, b: a + '. ' + b, '_async_speak': speak}
         exec(compile(ast.Module(body=[method], type_ignores=[]), '<disarm-speech-direct>', 'exec'), ns)
         hass = SimpleNamespace(auth=SimpleNamespace(async_get_user=AsyncMock(return_value=SimpleNamespace(name='Chris', is_active=True))))
-        await ns['async_announce_disarmed'](hass, SimpleNamespace(title='Casa'), actor_source='Argus', actor_profile_name='Chris')
+        await ns['async_announce_disarmed'](hass, SimpleNamespace(title='Casa'), actor_source='Argus', actor_profile_name='Chris', previous_mode='armed_night')
         text = speak.call_args.args[2]
         self.assertEqual(text, 'Argus desarmado por Chris.')
         self.assertNotIn('Argus desarmado. Desarmado por', text)
+        self.assertNotIn('Modo anterior', text)
+
+        await ns['async_announce_disarmed'](hass, SimpleNamespace(title='Casa'), actor_source='HomeKit', actor_user_id='service', actor_profile_name='Untrusted', previous_mode='armed_away')
+        hk_text = speak.call_args.args[2]
+        self.assertEqual(hk_text, 'Argus desarmado desde Apple Casa.')
