@@ -102,6 +102,8 @@ def _light_service_data(panel, entity_id: str, settings: dict) -> tuple[dict, st
     data: dict[str, Any] = {"entity_id": entity_id}
 
     rgb = _normalise_rgb(settings.get("rgb_color"))
+    if rgb is None and supported_modes.intersection(_COLOR_MODES):
+        rgb = [255, 0, 0]
     has_color = bool(rgb and supported_modes.intersection(_COLOR_MODES))
 
     if has_color:
@@ -132,6 +134,8 @@ def _light_service_data(panel, entity_id: str, settings: dict) -> tuple[dict, st
     # If the user chose a specific color, NEVER apply native scene effects or flash flags.
     # Third-party integrations (Govee, Wiz, Tuya) override the user color with their preset hardware scene (often green) when an effect is passed.
     if has_color:
+        if flash_mode in {"gentle", "rapid"}:
+            return data, "flash_blink", 0.35 if flash_mode == "rapid" else 0.7
         if supports_brightness:
             return data, "brightness_pulse", 0.35 if flash_mode == "rapid" else 0.8
         return data, "steady_safe", 0.0
@@ -198,34 +202,65 @@ def _capture_light_state(hass: HomeAssistant, entity_id: str) -> dict[str, Any] 
 
 async def _restore_light_state(hass: HomeAssistant, entity_id: str, snapshot: dict[str, Any] | None) -> None:
     """Restore the exact pre-alarm state so alarm colour never persists."""
-    if not snapshot:
-        await hass.services.async_call("light", "turn_off", {"entity_id": entity_id}, blocking=False)
+    state = hass.states.get(entity_id)
+    attrs = dict(state.attributes) if state else {}
+    supports_transition = bool(int(attrs.get("supported_features") or 0) & 32)
+    modes = _supported_modes(attrs)
+
+    if not snapshot or not snapshot.get("was_on"):
+        # Clear any alarm color (e.g. red) from the bulb's last-state memory before turning off,
+        # so manually turning the light back on in HA or HomeKit never opens in alarm red.
+        if modes.intersection(_COLOR_MODES) or "color_temp" in modes:
+            neutral: dict[str, Any] = {"entity_id": entity_id, "brightness": 1}
+            if supports_transition:
+                neutral["transition"] = 0
+            if "color_temp" in modes:
+                neutral["color_temp_kelvin"] = 4000
+            else:
+                neutral["rgb_color"] = [255, 255, 255]
+            effect_names = [str(item) for item in (attrs.get("effect_list") or [])]
+            neutral_effect = next((item for item in effect_names if item.lower() == "none"), None)
+            if neutral_effect is not None:
+                neutral["effect"] = neutral_effect
+            await hass.services.async_call("light", "turn_on", neutral, blocking=True)
+        off_data: dict[str, Any] = {"entity_id": entity_id}
+        if supports_transition:
+            off_data["transition"] = 0
+        await hass.services.async_call("light", "turn_off", off_data, blocking=True)
         return
+
     data = copy.deepcopy(snapshot.get("service_data") or {"entity_id": entity_id})
     data["entity_id"] = entity_id
-    state = hass.states.get(entity_id)
-    if state and int(state.attributes.get("supported_features") or 0) & 32:
+    if supports_transition:
         data["transition"] = 0
-    if len(data) > 1:
-        await hass.services.async_call("light", "turn_on", data, blocking=True)
-    if snapshot.get("was_on"):
-        if len(data) == 1:
-            await hass.services.async_call("light", "turn_on", data, blocking=False)
-    else:
-        await hass.services.async_call("light", "turn_off", {"entity_id": entity_id}, blocking=False)
+    await hass.services.async_call("light", "turn_on", data, blocking=True)
 
 
-async def _brightness_pulse(panel, entity_id: str, service_data: dict, interval: float) -> None:
-    """Pulse brightness without modifying or distorting the chosen RGB color."""
-    high = copy.deepcopy(service_data)
-    low = copy.deepcopy(service_data)
-    high["brightness_pct"] = 100
-    low["brightness_pct"] = 20
+async def _brightness_pulse(panel, entity_id: str, service_data: dict, interval: float, *, blink: bool = False) -> None:
+    """Pulse brightness or blink on/off without modifying or distorting the chosen RGB color."""
+    state = panel.hass.states.get(entity_id)
+    attrs = dict(state.attributes) if state else {}
+    supports_transition = bool(int(attrs.get("supported_features") or 0) & 32)
     try:
+        if blink:
+            on_data = copy.deepcopy(service_data)
+            off_data: dict[str, Any] = {"entity_id": entity_id}
+            if supports_transition:
+                on_data["transition"] = 0
+                off_data["transition"] = 0
+            while True:
+                await panel.hass.services.async_call("light", "turn_on", on_data, blocking=True)
+                await asyncio.sleep(interval)
+                await panel.hass.services.async_call("light", "turn_off", off_data, blocking=True)
+                await asyncio.sleep(interval)
+        high = copy.deepcopy(service_data)
+        low = copy.deepcopy(service_data)
+        high["brightness_pct"] = 100
+        low["brightness_pct"] = 15
         while True:
-            await panel.hass.services.async_call("light", "turn_on", high, blocking=False)
+            await panel.hass.services.async_call("light", "turn_on", high, blocking=True)
             await asyncio.sleep(interval)
-            await panel.hass.services.async_call("light", "turn_on", low, blocking=False)
+            await panel.hass.services.async_call("light", "turn_on", low, blocking=True)
             await asyncio.sleep(interval)
     except asyncio.CancelledError:
         raise
@@ -326,8 +361,8 @@ async def _async_dispatch_with_output_profiles(self, activate: bool, sirens) -> 
                 old_task = tasks.pop(entity_id, None)
                 if old_task:
                     old_task.cancel()
-                if method == "brightness_pulse":
-                    tasks[entity_id] = self.hass.async_create_task(_brightness_pulse(self, entity_id, data, interval))
+                if method in {"brightness_pulse", "flash_blink"}:
+                    tasks[entity_id] = self.hass.async_create_task(_brightness_pulse(self, entity_id, data, interval, blink=(method == "flash_blink")))
                 else:
                     await self.hass.services.async_call("light", "turn_on", data, blocking=False)
                 continue

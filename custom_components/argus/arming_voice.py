@@ -548,7 +548,8 @@ async def async_announce_disarmed(hass, config_entry, *, actor_user_id=None, act
     if event_revision is not None: options["_voice_revision"] = event_revision
     lang = await _get_language(hass, config_entry)
     template = options.get("arming_voice_message_disarmed")
-    message = template or ("Argus desarmado." if lang == "es" else "Argus disarmed.")
+    default_base = "Argus desarmado." if lang == "es" else "Argus disarmed."
+    message = template or default_base
     try:
         message = message.format(mode=translate(lang, "disarmed"), home=config_entry.title)
     except (KeyError, ValueError):
@@ -563,11 +564,18 @@ async def async_announce_disarmed(hass, config_entry, *, actor_user_id=None, act
     previous = str(getattr(previous_mode, 'value', previous_mode) or '')
     if previous in {'home', 'away', 'night'}:
         previous = 'armed_' + previous
-    if previous in {'armed_home', 'armed_away', 'armed_night'}:
-        message = _append_voice_sentence(message, ('Modo anterior: ' if lang == 'es' else 'Previous mode: ') + translate(lang, previous))
     if actor_source == 'HomeKit':
+        if previous in {'armed_home', 'armed_away', 'armed_night'}:
+            message = _append_voice_sentence(message, ('Modo anterior: ' if lang == 'es' else 'Previous mode: ') + translate(lang, previous))
         message = _append_voice_sentence(message, 'Desarmado desde HomeKit. Persona no identificada por Apple Casa' if lang == 'es' else 'Disarmed from HomeKit. Apple Home did not identify the person')
         await _async_speak(hass, options, message, lang)
         return
-    message = _append_voice_sentence(message, (f'Desarmado por {actor_name}' if actor_name else 'Autor del desarmado no identificado') if lang == 'es' else (f'Disarmed by {actor_name}' if actor_name else 'Disarm actor not identified'))
+    if actor_name and not template and message == default_base:
+        message = (f"Argus desarmado por {actor_name}." if lang == "es" else f"Argus disarmed by {actor_name}.")
+        if previous in {'armed_home', 'armed_away', 'armed_night'}:
+            message = _append_voice_sentence(message, ('Modo anterior: ' if lang == 'es' else 'Previous mode: ') + translate(lang, previous))
+    else:
+        if previous in {'armed_home', 'armed_away', 'armed_night'}:
+            message = _append_voice_sentence(message, ('Modo anterior: ' if lang == 'es' else 'Previous mode: ') + translate(lang, previous))
+        message = _append_voice_sentence(message, (f'Desarmado por {actor_name}' if actor_name else 'Autor del desarmado no identificado') if lang == 'es' else (f'Disarmed by {actor_name}' if actor_name else 'Disarm actor not identified'))
     await _async_speak(hass, options, message, lang)

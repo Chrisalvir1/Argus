@@ -76,3 +76,18 @@ class DisarmSpeechIdentityTests(IsolatedAsyncioTestCase):
     async def test_unidentified_and_account_are_distinct(self):
         self.assertIn('no identificado', await self.message())
         self.assertIn('Desarmado por Servicio', await self.message(actor_user_id='ha'))
+
+    async def test_default_disarm_phrase_avoids_actor_redundancy(self):
+        tree = ast.parse((ROOT / 'custom_components/argus/arming_voice.py').read_text())
+        method = next(n for n in tree.body if isinstance(n, ast.AsyncFunctionDef) and n.name == 'async_announce_disarmed')
+        speak = AsyncMock()
+        ns = {'_get_language': AsyncMock(return_value='es'), '_options': lambda *args: {},
+              'translate': lambda lang, value: {'armed_home': 'En Casa', 'armed_away': 'Ausente', 'armed_night': 'Noche'}.get(value, value),
+              '_apply_message_rule': AsyncMock(side_effect=lambda hass, cfg, key, msg, opts, lang, **kw: msg),
+              '_append_voice_sentence': lambda a, b: a + '. ' + b, '_async_speak': speak}
+        exec(compile(ast.Module(body=[method], type_ignores=[]), '<disarm-speech-direct>', 'exec'), ns)
+        hass = SimpleNamespace(auth=SimpleNamespace(async_get_user=AsyncMock(return_value=SimpleNamespace(name='Chris', is_active=True))))
+        await ns['async_announce_disarmed'](hass, SimpleNamespace(title='Casa'), actor_source='Argus', actor_profile_name='Chris')
+        text = speak.call_args.args[2]
+        self.assertEqual(text, 'Argus desarmado por Chris.')
+        self.assertNotIn('Argus desarmado. Desarmado por', text)
