@@ -8,7 +8,6 @@ from homeassistant.components.alarm_control_panel import AlarmControlPanelState
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
-from .arming_voice import async_announce_arming_cancelled
 from .dashboard_storage import async_save_dashboard_patch
 
 _LOGGER = logging.getLogger(__name__)
