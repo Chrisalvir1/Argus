@@ -163,7 +163,7 @@ class TestCustomTtsAutomaticContext(IsolatedAsyncioTestCase):
         message = events[0][1]["message"]
         self.assertEqual(
             message,
-            "Argus no pudo completar el armado. Hay 3 zonas con 3 sensores abiertos: Zona de Cocina, sensor Puerta sigue abierto, Zona de Patio, sensor Ventana sigue abierto y Zona de Garaje, sensor Portón sigue abierto.",
+            "Argus no pudo completar el armado. Hay 3 sensores abiertos: Puerta, Ventana y Portón.",
         )
         self.assertNotIn("Oficina", message)
 

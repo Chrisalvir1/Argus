@@ -11,7 +11,6 @@ class TestSafetyContract(unittest.TestCase):
         source = (COMP / "safety_runtime.py").read_text()
         self.assertIn("pending = getattr(self, \"_arm_request\", None)", source)
         self.assertIn("cancelled_from_off", source)
-        self.assertIn("async_announce_arming_cancelled", source)
 
     def test_sensor_safety_defaults_to_pending(self):
         source = (COMP / "safety_runtime.py").read_text()

@@ -8,7 +8,6 @@ from homeassistant.components.alarm_control_panel import AlarmControlPanelState
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
-from .arming_voice import async_announce_arming_cancelled
 from .dashboard_storage import async_save_dashboard_patch
 
 _LOGGER = logging.getLogger(__name__)
@@ -163,24 +162,9 @@ def install_safety_runtime():
     async def safe_disarm(self, code=None):
         pending = getattr(self, "_arm_request", None)
         if pending or self._alarm_state == AlarmControlPanelState.ARMING:
-            target = (
-                pending.get("target") if pending
-                else getattr(self, "_arming_target", None)
-            )
             await self._async_cancel_arming_request(
                 "cancelled_from_off", disarm=True
             )
-            try:
-                if target is not None:
-                    await async_announce_arming_cancelled(
-                        self.hass,
-                        self._config_entry,
-                        alarm_entity_id=self.entity_id,
-                        target=getattr(target, "value", str(target)),
-                        source=await self._get_context_user(),
-                    )
-            except Exception:
-                _LOGGER.exception("Argus cancellation announcement failed")
             return
         return await original_disarm(self, code=code)
 

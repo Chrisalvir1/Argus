@@ -38,8 +38,8 @@ class GeneralVoiceDisarmTests(IsolatedAsyncioTestCase):
     async def test_already_disarmed_does_not_repeat(self):
         self.assertEqual(await self.run_transition('disarmed', 'disarmed'), 0)
 
-    async def test_arming_cancel_disarm_does_not_double_announce(self):
-        self.assertEqual(await self.run_transition('arming', 'disarmed'), 0)
+    async def test_arming_cancel_disarm_announces_disarmed_once(self):
+        self.assertEqual(await self.run_transition('arming', 'disarmed'), 1)
 
     async def test_confirmed_disarm_keeps_previous_mode_and_verified_profile(self):
         await self.run_transition('armed_night', 'disarmed', context=SimpleNamespace(id='ctx', user_id='ha'), sources={'ctx': {'entity_id': 'alarm_control_panel.argus', 'source': 'Argus', 'profile_name': 'Chris'}})
