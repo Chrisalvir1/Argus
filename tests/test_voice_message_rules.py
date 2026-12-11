@@ -21,7 +21,8 @@ class VoiceMessageRulesTests(unittest.TestCase):
         self.entities = {'binary_sensor.a': entity('on', friendly_name='Puerta'), 'binary_sensor.b': entity('off'), 'binary_sensor.c': entity('unavailable')}
 
     def message(self, states, **kwargs):
-        return rules.build_rule_message('Atención', {'zone_ids': kwargs.pop('selected', None), 'states': states}, self.zones, self.entities, **kwargs)
+        detail_mode = kwargs.pop('detail_mode', 'zones_and_sensors')
+        return rules.build_rule_message('Atención', {'zone_ids': kwargs.pop('selected', None), 'states': states, 'detail_mode': detail_mode}, self.zones, self.entities, **kwargs)
 
     def test_open_closed_and_offline_are_independent(self):
         opened = self.message(['open'], mode='away')
@@ -75,9 +76,16 @@ class VoiceMessageRulesTests(unittest.TestCase):
         self.assertEqual(rules.validate_rules({'start': {'zone_ids': ['a','a'], 'states': ['open','open']}}, ['start'], {'a'}), {'start': {'zone_ids': ['a'], 'states': ['open']}})
 
     def test_without_zones_counts_sensors_without_inventing_a_zone(self):
-        text = rules.build_rule_message('', {'states': ['open']}, [{'id': '__mode_sensors__', 'entity_ids': ['binary_sensor.a']}], self.entities)
+        text = rules.build_rule_message('', {'states': ['open'], 'detail_mode': 'zones_and_sensors'}, [{'id': '__mode_sensors__', 'entity_ids': ['binary_sensor.a']}], self.entities)
         self.assertIn('1 sensor', text)
         self.assertNotIn('zona', text)
+
+    def test_default_detail_mode_is_sensors_only(self):
+        text = rules.build_rule_message('', {'zone_ids': None, 'states': ['open']}, self.zones, self.entities, mode='away')
+        self.assertIn('Puerta', text)
+        self.assertNotIn('Zona', text)
+        self.assertNotIn('zona', text)
+        self.assertNotIn('Entrada', text)
 
     def test_zones_only_mentions_closed_zone_and_remaining_open_zone_only(self):
         zones = [

@@ -1,8 +1,10 @@
-## [3.8.4] - 2026-12-03
+## [3.8.4] - 2026-12-10
 
-- Actualiza las herramientas frontend y CI, conserva Python, TypeScript y la compatibilidad mínima de Home Assistant.
-- Reduce escaneos periódicos de branding y mejora el identificador de revisión de los módulos.
-- Retira código residual y añade controles estáticos de símbolos no utilizados.
+- **Interfaz Liquid Glass y WebGL2**: añade dock líquido WebGL2 con desplazamiento elástico para modos y vistas, barra superior flotante que se oculta automáticamente al abrir modales o entrar en pantalla completa, menús desplegables translúcidos oscuros y mejoras responsive en móvil y selector de perfil.
+- **Localización completa ES/EN**: limita el idioma de la interfaz a español e inglés con traducción completa (incluyendo exportación PDF del historial), manteniendo la configuración de voz TTS independiente.
+- **Voz TTS natural y predeterminada en solo sensores**: establece `sensors_only` como modo predeterminado (y en actualización), simplifica las frases de armado/desarmado (`Argus desarmado por {perfil}.`), alertas iniciales y sensores adicionales (`Alerta: también se abrió {sensor}.`), y añade editor YAML para reglas de voz.
+- **Luces de alarma y restauración**: parpadeo real en rojo (`flash_blink`) para luces de color y restauración neutra antes de apagar para que HA y HomeKit no conserven el color rojo al volver a encenderlas manualmente.
+- **Mantenimiento**: actualiza herramientas frontend y CI, reduce escaneos periódicos de branding, retira código muerto y mantiene compatibilidad con Home Assistant Core 2026.11.3 / 2026.12.0.
 - [Notas de versión](docs/RELEASE_NOTES_3.8.4.md)
 
 ## [3.8.3] - 2026-11-29

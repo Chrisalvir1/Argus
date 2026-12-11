@@ -29,7 +29,7 @@ Objetivo de compatibilidad: Home Assistant Core 2026.11.3 y validación adiciona
 
 ## Cambios en v3.8.4
 
-Modernización de dependencias, limpieza estática de código, invalidación de caché y menor frecuencia de escaneos de branding. [Notas de versión y validación](docs/RELEASE_NOTES_3.8.4.md).
+Dock líquido WebGL2, barra superior flotante con ocultamiento en modales y pantalla completa, localización completa ES/EN (incluido PDF), TTS simplificado predeterminado en solo sensores con editor YAML, parpadeo rojo y restauración neutra de luces para HA/HomeKit, y limpieza de código muerto. [Notas de versión y validación](docs/RELEASE_NOTES_3.8.4.md).
 
 ## Cambios en v3.8.3
 
