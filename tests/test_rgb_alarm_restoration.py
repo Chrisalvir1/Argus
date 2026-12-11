@@ -86,3 +86,23 @@ class RgbAlarmRestorationTests(IsolatedAsyncioTestCase):
         panel._mode_config = lambda mode: {'siren_settings': {'siren.test': {'tone': 'unsupported'}}}
         await namespace['_async_dispatch_with_output_profiles'](panel, True, ['siren.test'])
         self.assertNotIn('tone', self.services.call_args.args[2])
+
+    async def test_gentle_flash_on_color_light_blinks_red_by_default(self):
+        panel = self.panel()
+        data, method, interval = namespace['_light_service_data'](panel, 'light.test', {'flash_mode': 'gentle'})
+        self.assertEqual(data['rgb_color'], [255, 0, 0])
+        self.assertEqual(method, 'flash_blink')
+        self.assertGreater(interval, 0)
+
+    async def test_previous_off_color_light_resets_neutral_before_turn_off(self):
+        panel = self.panel(state='off', supported_color_modes=['rgb', 'color_temp'], color_mode=None, rgb_color=None, brightness=None)
+        snapshot = namespace['_capture_light_state'](panel.hass, 'light.test')
+        await namespace['_restore_light_state'](panel.hass, 'light.test', snapshot)
+        calls = self.services.call_args_list
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[0].args[:2], ('light', 'turn_on'))
+        self.assertEqual(calls[0].args[2]['color_temp_kelvin'], 4000)
+        self.assertEqual(calls[0].args[2]['brightness'], 1)
+        self.assertEqual(calls[0].kwargs['blocking'], True)
+        self.assertEqual(calls[1].args[:2], ('light', 'turn_off'))
+        self.assertEqual(calls[1].kwargs['blocking'], True)
