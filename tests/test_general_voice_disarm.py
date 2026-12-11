@@ -75,4 +75,4 @@ class DisarmSpeechIdentityTests(IsolatedAsyncioTestCase):
 
     async def test_unidentified_and_account_are_distinct(self):
         self.assertIn('no identificado', await self.message())
-        self.assertIn('cuenta de Home Assistant Servicio', await self.message(actor_user_id='ha'))
+        self.assertIn('Desarmado por Servicio', await self.message(actor_user_id='ha'))

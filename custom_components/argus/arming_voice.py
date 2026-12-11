@@ -548,7 +548,7 @@ async def async_announce_disarmed(hass, config_entry, *, actor_user_id=None, act
     if event_revision is not None: options["_voice_revision"] = event_revision
     lang = await _get_language(hass, config_entry)
     template = options.get("arming_voice_message_disarmed")
-    message = template or ("Argus de seguridad desarmado." if lang == "es" else "Argus security disarmed.")
+    message = template or ("Argus desarmado." if lang == "es" else "Argus disarmed.")
     try:
         message = message.format(mode=translate(lang, "disarmed"), home=config_entry.title)
     except (KeyError, ValueError):
@@ -559,7 +559,7 @@ async def async_announce_disarmed(hass, config_entry, *, actor_user_id=None, act
         user = await hass.auth.async_get_user(actor_user_id)
         if user and user.is_active:
             # A service account is not proof of a person controlling HomeKit.
-            actor_name = ('cuenta de Home Assistant ' if lang == 'es' else 'Home Assistant account ') + str(user.name)
+            actor_name = str(user.name)
     previous = str(getattr(previous_mode, 'value', previous_mode) or '')
     if previous in {'home', 'away', 'night'}:
         previous = 'armed_' + previous
