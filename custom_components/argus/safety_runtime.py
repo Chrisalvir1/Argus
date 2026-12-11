@@ -163,24 +163,9 @@ def install_safety_runtime():
     async def safe_disarm(self, code=None):
         pending = getattr(self, "_arm_request", None)
         if pending or self._alarm_state == AlarmControlPanelState.ARMING:
-            target = (
-                pending.get("target") if pending
-                else getattr(self, "_arming_target", None)
-            )
             await self._async_cancel_arming_request(
                 "cancelled_from_off", disarm=True
             )
-            try:
-                if target is not None:
-                    await async_announce_arming_cancelled(
-                        self.hass,
-                        self._config_entry,
-                        alarm_entity_id=self.entity_id,
-                        target=getattr(target, "value", str(target)),
-                        source=await self._get_context_user(),
-                    )
-            except Exception:
-                _LOGGER.exception("Argus cancellation announcement failed")
             return
         return await original_disarm(self, code=code)
 

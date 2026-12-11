@@ -223,8 +223,8 @@ class TestV2056ArmingRuntime(unittest.TestCase):
             hass, entry, alarm_entity_id="alarm_control_panel.argus", target="armed_home",
             previous_open=[], current_open=["binary_sensor.back"],
         ))
-        self.assertIn("Zone Kitchen, sensor Back door still open", events[0][1]["message"])
-        self.assertNotIn("Zone 1", events[0][1]["message"])
+        self.assertIn("Back door", events[0][1]["message"])
+        self.assertNotIn("Zone Kitchen", events[0][1]["message"])
         self.assertEqual(events[0][1]["open_sensors"][0]["area"], "Kitchen")
 
     def test_wait_close_recounts_remaining_zones_and_sensors(self):
@@ -257,10 +257,13 @@ class TestV2056ArmingRuntime(unittest.TestCase):
             current_open=["binary_sensor.back", "binary_sensor.side"],
         ))
         message = events[0][1]["message"]
-        self.assertIn("Zone Kitchen, sensor Front door closed", message)
+        self.assertIn("Front door", message)
+        self.assertNotIn("Zone Kitchen", message)
         self.assertIn("2 zones remain; 2 sensors pending", message)
-        self.assertIn("Zone Garage, sensor Garage door still open", message)
-        self.assertIn("Zone Hall, sensor Side window still open", message)
+        self.assertIn("Garage door", message)
+        self.assertNotIn("Zone Garage", message)
+        self.assertIn("Side window", message)
+        self.assertNotIn("Zone Hall", message)
 
     def test_last_sensor_close_speaks_all_closed_transition(self):
         voice = _load_voice_runtime()
@@ -324,7 +327,7 @@ class TestV2056ArmingRuntime(unittest.TestCase):
             sensor_entity_id="binary_sensor.door", open_sensor_ids=[], mode="armed_home",
         ))
         self.assertEqual(events[0][0], "argus_alarm_sensor_closed")
-        self.assertEqual(events[0][1]["message"], "cerró Zona de Cocina, sensor Puerta principal se cerró; quedan 0 zonas y 0 sensores abiertos: ninguno")
+        self.assertEqual(events[0][1]["message"], "cerró Puerta principal; quedan 0 zonas y 0 sensores abiertos: ninguno")
         self.assertTrue(events[0][1]["alarm_remains_active"])
         self.assertEqual(calls[0][2]["message"], events[0][1]["message"])
 
@@ -454,8 +457,10 @@ class TestV2056ArmingRuntime(unittest.TestCase):
         self.assertTrue(messages[0].startswith("START "))
         self.assertTrue(messages[1].startswith("REMAINING "))
         self.assertTrue(messages[2].startswith("LAST."))
-        self.assertIn("Zone Garage, sensor Back door closed", messages[2])
-        self.assertIn("Zone Hall, sensor Hall window still open", messages[2])
+        self.assertIn("Back door", messages[2])
+        self.assertNotIn("Zone Garage", messages[2])
+        self.assertIn("Hall window", messages[2])
+        self.assertNotIn("Zone Hall", messages[2])
         self.assertTrue(messages[3].startswith("COMPLETE "))
         self.assertTrue(messages[4].startswith("ARMED "))
 

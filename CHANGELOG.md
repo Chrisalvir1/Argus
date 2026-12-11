@@ -1,3 +1,9 @@
+## [3.8.7] - 2026-12-10
+
+- **Solo sensores por defecto en todo `arming_voice.py`**: elimina por completo los prefijos `Zona de ...` y conteos de zonas en los mensajes predeterminados de armado, sensores pendientes, alarma disparada y cierre de sensor mientras no se active explícitamente un modo con zonas.
+- **Sin mensaje de cancelación al desarmar**: al desarmar durante el armado (`arming`), anuncia directamente el desarmado (`Argus desarmado desde Apple Casa.` o `Argus desarmado por {perfil}.`) sin decir `Argus cancelado de armarse`.
+- [Notas de versión](docs/RELEASE_NOTES_3.8.7.md)
+
 ## [3.8.6] - 2026-12-10
 
 - **Desarmado desde Apple Casa y sin doble anuncio**:

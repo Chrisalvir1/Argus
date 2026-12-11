@@ -98,7 +98,7 @@ def _append_voice_sentence(message, sentence):
         return f"{message} {sentence}"
     return f"{message}. {sentence}"
 
-def _auto_open_summary(lang, zone_count, sensor_count, names, *, remaining=False):
+def _auto_open_summary(lang, zone_count, sensor_count, names, *, remaining=False, use_zones=True):
     """Describe the open sensors assigned to the selected mode in plain speech."""
     if not names:
         return ""
@@ -106,8 +106,12 @@ def _auto_open_summary(lang, zone_count, sensor_count, names, *, remaining=False
     joined = _join_spoken_list(names, lang)
     if lang == "es":
         intro = "Todavía hay" if remaining else "Hay"
+        if not use_zones:
+            return f"{intro} {labels['sensor_count_label']} {labels['sensor_open_agreement']}: {joined}."
         return f"{intro} {labels['zone_count_label']} con {labels['sensor_count_label']} {labels['sensor_open_agreement']}: {joined}."
     intro = "There are still" if remaining else "There are"
+    if not use_zones:
+        return f"{intro} {labels['sensor_count_label']} open: {joined}."
     return f"{intro} {labels['zone_count_label']} with {labels['sensor_count_label']} open: {joined}."
 
 def _format_voice_template(template, values):
@@ -280,6 +284,20 @@ async def async_announce_arming_wait_update(hass, config_entry, *, alarm_entity_
   ui_data = await async_load_ui_data(hass, config_entry.entry_id)
   zones = ui_data.get("zones", [])
   mode_key = {"armed_home": "home", "armed_away": "away", "armed_night": "night"}.get(target, target)
+  if committed:
+      message_key, translation_key = CONF_ARMING_VOICE_MESSAGE_ARMED, "msg_armed"
+  elif not current:
+      message_key, translation_key = CONF_ARMING_VOICE_MESSAGE_COMPLETE, "msg_complete"
+  elif set(previous) - set(current) and len(current) == 1:
+      message_key, translation_key = CONF_ARMING_VOICE_MESSAGE_LAST, "msg_last"
+  elif set(previous) - set(current):
+      message_key, translation_key = CONF_ARMING_VOICE_MESSAGE_REMAINING, "msg_remaining"
+  elif len(current) == 1 and previous:
+      message_key, translation_key = CONF_ARMING_VOICE_MESSAGE_LAST, "msg_last"
+  else:
+      message_key, translation_key = CONF_ARMING_VOICE_MESSAGE_START, "msg_start"
+  _rule = (ui_data.get("voice_message_rules") or {}).get(message_key) or getattr(hass, "data", {}).get("argus", {}).get("arming_voice_yaml_rules", {}).get(message_key)
+  use_zones = isinstance(_rule, dict) and (_rule.get("detail_mode") or "sensors_only") in {"zones_only", "zones_and_sensors"}
   zone_by_sensor = {
       entity_id: zone for zone in zones
       if zone.get("enabled", True) and mode_key in zone.get("modes", [])
@@ -291,17 +309,20 @@ async def async_announce_arming_wait_update(hass, config_entry, *, alarm_entity_
       if zone:
           info["zone_number"] = zone.get("number")
           info["area"] = zone.get("area", "")
-          area = str(zone.get("area") or "").strip()
-          if lang == "es":
-              prefix = f"Zona de {area}" if area else "Zona sin área"
-              state_text = {"pending": "sigue abierto", "closed": "se cerró", "opened": "se abrió"}[status]
-              info["spoken_name"] = f"{prefix}, sensor {info['name']} {state_text}"
-          elif lang == "en":
-              prefix = f"Zone {area}" if area else "Zone without an area"
-              state_text = {"pending": "still open", "closed": "closed", "opened": "opened"}[status]
-              info["spoken_name"] = f"{prefix}, sensor {info['name']} {state_text}"
+          if use_zones:
+              area = str(zone.get("area") or "").strip()
+              if lang == "es":
+                  prefix = f"Zona de {area}" if area else "Zona sin área"
+                  state_text = {"pending": "sigue abierto", "closed": "se cerró", "opened": "se abrió"}[status]
+                  info["spoken_name"] = f"{prefix}, sensor {info['name']} {state_text}"
+              elif lang == "en":
+                  prefix = f"Zone {area}" if area else "Zone without an area"
+                  state_text = {"pending": "still open", "closed": "closed", "opened": "opened"}[status]
+                  info["spoken_name"] = f"{prefix}, sensor {info['name']} {state_text}"
+              else:
+                  info["spoken_name"] = f"{area or info['name']}, {info['name']}"
           else:
-              info["spoken_name"] = f"{area or info['name']}, {info['name']}"
+              info["spoken_name"] = info["name"]
       else:
           info["spoken_name"] = info["name"]
       return info
@@ -342,17 +363,17 @@ async def async_announce_arming_wait_update(hass, config_entry, *, alarm_entity_
   message = _format_voice_template(template, values)
   if custom_template:
       if message_key == CONF_ARMING_VOICE_MESSAGE_START and current and not _has_voice_placeholder(custom_template, "sensors"):
-          message = _append_voice_sentence(message, _auto_open_summary(lang, values["zone_count"], len(current), names))
+          message = _append_voice_sentence(message, _auto_open_summary(lang, values["zone_count"], len(current), names, use_zones=use_zones))
       elif message_key == CONF_ARMING_VOICE_MESSAGE_REMAINING:
           if closed and not _has_voice_placeholder(custom_template, "closed"):
               message = _append_voice_sentence(message, _join_spoken_list([item["spoken_name"] for item in closed], lang))
           if current and not _has_voice_placeholder(custom_template, "sensors"):
-              message = _append_voice_sentence(message, _auto_open_summary(lang, values["zone_count"], len(current), names, remaining=True))
+              message = _append_voice_sentence(message, _auto_open_summary(lang, values["zone_count"], len(current), names, remaining=True, use_zones=use_zones))
       elif translation_key == "msg_last":
           if closed and not _has_voice_placeholder(custom_template, "closed"):
               message = _append_voice_sentence(message, _join_spoken_list([item["spoken_name"] for item in closed], lang))
           if current and not _has_voice_placeholder(custom_template, "sensors"):
-              message = _append_voice_sentence(message, _auto_open_summary(lang, values["zone_count"], len(current), names, remaining=True))
+              message = _append_voice_sentence(message, _auto_open_summary(lang, values["zone_count"], len(current), names, remaining=True, use_zones=use_zones))
 
   message = await _apply_message_rule(hass, config_entry, message_key, message, options, lang, mode=target, alarm_entity_id=alarm_entity_id, closed=[i["entity_id"] for i in closed], opened=[i["entity_id"] for i in opened])
   hass.bus.async_fire("argus_arming_wait_update", {
@@ -400,12 +421,14 @@ async def async_announce_alarm_triggered(hass, config_entry, *, alarm_entity_id,
       if zone.get("enabled", True) and mode_key in zone.get("modes", [])
       for entity_id in zone.get("entity_ids", [])
   }
+  key = CONF_ARMING_VOICE_MESSAGE_ADDITIONAL_TRIGGERED if additional else CONF_ARMING_VOICE_MESSAGE_TRIGGERED
+  msg_key = "msg_additional" if additional else "msg_triggered"
+  _rule = (ui_data.get("voice_message_rules") or {}).get(key) or getattr(hass, "data", {}).get("argus", {}).get("arming_voice_yaml_rules", {}).get(key)
+  use_zones = isinstance(_rule, dict) and (_rule.get("detail_mode") or "sensors_only") in {"zones_only", "zones_and_sensors"}
   def spoken_identity(info):
-      zone = zone_by_sensor.get(info["entity_id"])
+      zone = zone_by_sensor.get(info["entity_id"]) if use_zones else None
       if not zone:
-          state = info.get("state")
-          suffix = " abierto" if state in {"on", "open", "unlocked", "active", "motion", "recording"} else ""
-          return f"{info['name']}{suffix}"
+          return info["name"]
       area = str(zone.get("area") or "").strip()
       state = info.get("state")
       suffix = " abierto" if state in {"on", "open", "unlocked", "active", "motion", "recording"} else ""
@@ -432,16 +455,13 @@ async def async_announce_alarm_triggered(hass, config_entry, *, alarm_entity_id,
   values["zone_count"] = zone_count
   values.update(_count_labels(lang, zone_count, len(all_info)))
   
-  key = CONF_ARMING_VOICE_MESSAGE_ADDITIONAL_TRIGGERED if additional else CONF_ARMING_VOICE_MESSAGE_TRIGGERED
-  msg_key = "msg_additional" if additional else "msg_triggered"
-  
   template = options.get(key)
   if template:
       message = _format_voice_template(template, values)
       if not _has_voice_placeholder(template, "sensors", "sensor"):
           message = _append_voice_sentence(
               message,
-              _auto_open_summary(lang, zone_count, len(all_info), [item["spoken_name"] for item in all_info]),
+              _auto_open_summary(lang, zone_count, len(all_info), [item["spoken_name"] for item in all_info], use_zones=use_zones),
           )
       elif _has_voice_placeholder(template, "sensor") and not _has_voice_placeholder(template, "sensors"):
           # The custom phrase already names the first sensor; add any other
@@ -450,7 +470,7 @@ async def async_announce_alarm_triggered(hass, config_entry, *, alarm_entity_id,
           other_zones = len({item.get("zone_number") or item["entity_id"] for item in other_info})
           message = _append_voice_sentence(
               message,
-              _auto_open_summary(lang, other_zones, len(other_info), [item["spoken_name"] for item in other_info]),
+              _auto_open_summary(lang, other_zones, len(other_info), [item["spoken_name"] for item in other_info], use_zones=use_zones),
           )
   else:
       message = translate(lang, msg_key, **values)
@@ -477,9 +497,11 @@ async def async_announce_alarm_sensor_closed(hass, config_entry, *, alarm_entity
       if zone.get("enabled", True) and mode_key in zone.get("modes", [])
       for entity_id in zone.get("entity_ids", [])
   }
+  _rule = (ui_data.get("voice_message_rules") or {}).get(CONF_ARMING_VOICE_MESSAGE_ALARM_SENSOR_CLOSED) or getattr(hass, "data", {}).get("argus", {}).get("arming_voice_yaml_rules", {}).get(CONF_ARMING_VOICE_MESSAGE_ALARM_SENSOR_CLOSED)
+  use_zones = isinstance(_rule, dict) and (_rule.get("detail_mode") or "sensors_only") in {"zones_only", "zones_and_sensors"}
   def format_sensor(entity_id, status):
       info = _sensor_identity(hass, entity_id)
-      zone = zone_by_sensor.get(entity_id)
+      zone = zone_by_sensor.get(entity_id) if use_zones else None
       if zone:
           area = str(zone.get("area") or "").strip()
           if lang == "es":
@@ -488,7 +510,7 @@ async def async_announce_alarm_sensor_closed(hass, config_entry, *, alarm_entity
           if lang == "en":
               prefix = f"Zone {area}" if area else "Zone without an area"
               return f"{prefix}, sensor {info['name']} {status}"
-      return f"{info['name']} {status}"
+      return f"{info['name']} {status}" if use_zones else info["name"]
   if lang == "es":
       closed = format_sensor(sensor_entity_id, "se cerró")
       open_names = [format_sensor(e, "abierto") for e in open_sensor_ids]
@@ -506,7 +528,18 @@ async def async_announce_alarm_sensor_closed(hass, config_entry, *, alarm_entity
       "home": config_entry.title,
       **_count_labels(lang, zone_count, len(open_sensor_ids)),
   }
-  if lang == "es":
+  if not use_zones:
+      if lang == "es":
+          values["open_status"] = (
+              f"Faltan: {_join_spoken_list(open_names, lang)}."
+              if open_names else "Ya no quedan sensores abiertos."
+          )
+      else:
+          values["open_status"] = (
+              f"Remaining open: {_join_spoken_list(open_names, lang)}."
+              if open_names else "No sensors remain open."
+          )
+  elif lang == "es":
       values["open_status"] = (
           f"Hay {values['zone_count_label']} con {values['sensor_count_label']} {values['sensor_open_agreement']}: {_join_spoken_list(open_names, lang)}."
           if open_names else "Ya no quedan sensores abiertos."

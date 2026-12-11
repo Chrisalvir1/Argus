@@ -28,7 +28,6 @@ class TestV2048StabilityContract(unittest.TestCase):
         source = (COMPONENT / "safety_runtime.py").read_text(encoding="utf-8")
         self.assertIn("pending = getattr(self, \"_arm_request\", None)", source)
         self.assertIn("cancelled_from_off", source)
-        self.assertIn("async_announce_arming_cancelled", source)
 
     def test_voice_settings_move_into_argus_without_dropping_old_values(self):
         source = (COMPONENT / "config_flow.py").read_text(encoding="utf-8")
