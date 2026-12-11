@@ -205,7 +205,7 @@ def build_rule_message(phrase, rule, zones, entities, *, mode='', eligible=None,
     """Count matching sensors once, using current HA states and explicit transitions."""
     selected = rule.get('zone_ids')
     filters = set(rule.get('states', []))
-    detail_mode = rule.get('detail_mode') or 'zones_and_sensors'
+    detail_mode = rule.get('detail_mode') or 'sensors_only'
     important_sensors = set(rule.get('sensor_ids')) if isinstance(rule.get('sensor_ids'), list) else None
     spanish = lang == 'es'
     if detail_mode == 'phrase_only' or not filters:

@@ -4611,7 +4611,7 @@ class ArgusPanel extends HTMLElement {
                 arming_voice_message_alarm_sensor_closed: ['recently_closed', 'open'],
               };
               const states = rule?.states || defaultStatesByKey[key] || [];
-              const detailMode = rule?.detail_mode || (states.length ? 'zones_and_sensors' : 'phrase_only');
+              const detailMode = rule?.detail_mode || (states.length ? 'sensors_only' : 'phrase_only');
               const selectedSensorIds = Array.isArray(rule?.sensor_ids) ? rule.sensor_ids : null;
               const allZoneSensors = assignedZones.flatMap((zone: any) =>
                 (zone.sensors || []).map((sensor: any) => ({
@@ -4773,7 +4773,7 @@ class ArgusPanel extends HTMLElement {
         }));
         body.querySelectorAll<HTMLButtonElement>('[data-rule-detail-btn]').forEach(btn => btn.addEventListener('click', () => {
           const key = btn.dataset.ruleDetailBtn;
-          const val = btn.dataset.detailValue || 'zones_only';
+          const val = btn.dataset.detailValue || 'sensors_only';
           if (!key) return;
           const hidden = body.querySelector<HTMLInputElement>(`[data-rule-detail-mode="${key}"]`);
           if (hidden) hidden.value = val;
@@ -4809,7 +4809,7 @@ class ArgusPanel extends HTMLElement {
           const rules: Record<string, unknown> = {};
           for (const [key] of messageFields) {
             const useDefault = body.querySelector<HTMLInputElement>(`[data-message-default="${key}"]`)?.checked;
-            const detailMode = body.querySelector<HTMLInputElement>(`[data-rule-detail-mode="${key}"]`)?.value || 'zones_only';
+            const detailMode = body.querySelector<HTMLInputElement>(`[data-rule-detail-mode="${key}"]`)?.value || 'sensors_only';
             const phrase = body.querySelector<HTMLTextAreaElement>(`textarea[data-voice="${key}"]`)?.value || '';
             if (!useDefault && (detailMode !== 'phrase_only' || !phrase.includes('{') || messageRules[key])) {
               const all = body.querySelector<HTMLInputElement>(`[data-rule-all="${key}"]`)?.checked;
