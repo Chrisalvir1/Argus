@@ -1588,11 +1588,18 @@ class ArgusPanel extends HTMLElement {
     if (!topbar || !sentinel) return;
     const rect = this.getBoundingClientRect();
     if (!rect.width) return;
+    const isFullscreen = this.classList.contains('fullscreen-active')
+      || Boolean(document.fullscreenElement || (document as any).webkitFullscreenElement)
+      || Boolean(this.shadowRoot?.querySelector('.entry.ios-fullscreen'));
+    if (isFullscreen) {
+      topbar.classList.remove('is-pinned');
+      sentinel.style.height = '0px';
+      return;
+    }
     if (rect.top > 0 && rect.top <= 120) {
       this._haHeaderBottom = Math.round(rect.top);
     }
-    const isFullscreen = this.classList.contains('fullscreen-active');
-    const haTop = isFullscreen ? 0 : (this._haHeaderBottom ?? (rect.top > 0 ? Math.round(rect.top) : 0));
+    const haTop = this._haHeaderBottom ?? (rect.top > 0 ? Math.round(rect.top) : 0);
     const minTop = haTop + 10;
     const sentinelRect = sentinel.getBoundingClientRect();
     const shouldPin = sentinelRect.top < minTop;
@@ -2937,6 +2944,7 @@ class ArgusPanel extends HTMLElement {
       document.body.style.overflow = '';
       this.dispatchEvent(new CustomEvent('argus-fullscreen-changed', { detail: { fullscreen: false } }));
       this._renderEntries(true);
+      this._syncFloatingTopbar();
     };
 
     if (!requiresPin) {
@@ -3000,6 +3008,7 @@ class ArgusPanel extends HTMLElement {
       document.body.style.overflow = '';
       this.dispatchEvent(new CustomEvent('argus-fullscreen-changed', { detail: { fullscreen: false } }));
       this._renderEntries(true);
+      this._syncFloatingTopbar();
     };
 
     if (kioskEntry.pin_configured !== true) {
@@ -3044,6 +3053,7 @@ class ArgusPanel extends HTMLElement {
     this._fullscreenIdx = validIdx;
     this.classList.add('fullscreen-active');
     document.body.style.overflow = 'hidden';
+    this._syncFloatingTopbar();
     this.dispatchEvent(new CustomEvent('argus-fullscreen-changed', { detail: { fullscreen: true } }));
 
     // Desktop needs native browser fullscreen to leave Home Assistant's
