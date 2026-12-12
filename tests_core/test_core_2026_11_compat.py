@@ -10,7 +10,7 @@ from homeassistant.helpers.restore_state import RestoreEntity
 
 
 def test_exact_core_target():
-    expected = os.environ.get("ARGUS_CORE_TARGET", "2026.11.3")
+    expected = os.environ.get("ARGUS_CORE_TARGET", "2026.12.2")
     assert expected in {"2026.11.3", "2026.12.2"}
     actual = f"{const.MAJOR_VERSION}.{const.MINOR_VERSION}.{const.PATCH_VERSION}"
     assert actual == expected
