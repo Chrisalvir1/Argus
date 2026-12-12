@@ -331,20 +331,34 @@ async def _async_dispatch_with_output_profiles(self, activate: bool, sirens) -> 
         self._argus_light_restore = snapshots
 
     if not activate:
-        for entity_id in sirens:
-            task = tasks.pop(entity_id, None)
-            if task:
-                task.cancel()
-                await asyncio.gather(task, return_exceptions=True)
+        active_lights = set(tasks) | set(snapshots)
+        stopping = [tasks.pop(entity) for entity in sirens if entity in tasks]
+        for task in stopping:
+            task.cancel()
+        if stopping:
+            await asyncio.gather(*stopping, return_exceptions=True)
+
+        async def stop(entity_id):
             domain = entity_id.split(".", 1)[0]
             try:
                 if domain == "light":
-                    await _restore_light_state(self.hass, entity_id, snapshots.pop(entity_id, None))
-                    continue
+                    snapshot = snapshots.pop(entity_id, None)
+                    state = getattr(self, "_alarm_state", None)
+                    if getattr(state, "value", state) == "disarmed":
+                        if entity_id not in active_lights:
+                            return
+                        try:
+                            await self.hass.services.async_call("light", "turn_off", {"entity_id": entity_id}, blocking=True)
+                        except Exception:
+                            await self.hass.services.async_call("homeassistant", "turn_off", {"entity_id": entity_id}, blocking=True)
+                    else:
+                        await _restore_light_state(self.hass, entity_id, snapshot)
+                    return
                 service = "alarm_disarm" if domain == "alarm_control_panel" else "turn_off"
                 await self.hass.services.async_call(domain, service, {"entity_id": entity_id}, blocking=False)
             except Exception:
                 _LOGGER.exception("Argus failed to stop output %s", entity_id)
+        await asyncio.gather(*(stop(entity) for entity in dict.fromkeys(sirens)))
         return
 
     for entity_id in sirens:
@@ -364,7 +378,7 @@ async def _async_dispatch_with_output_profiles(self, activate: bool, sirens) -> 
                 if method in {"brightness_pulse", "flash_blink"}:
                     tasks[entity_id] = self.hass.async_create_task(_brightness_pulse(self, entity_id, data, interval, blink=(method == "flash_blink")))
                 else:
-                    await self.hass.services.async_call("light", "turn_on", data, blocking=False)
+                    await self.hass.services.async_call("light", "turn_on", data, blocking=True)
                 continue
             service = "alarm_trigger" if domain == "alarm_control_panel" else "turn_on"
             output_data = {"entity_id": entity_id}

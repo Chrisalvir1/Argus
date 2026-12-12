@@ -136,10 +136,15 @@ def open_blocking_sensors(panel, target) -> list[str]:
         or []
     )
     bypassed.update(getattr(panel, "_cycle_bypassed", ()))
+    request = getattr(panel, "_arm_request", None) or {}
+    recovering = request.get("recovered") and request.get("wait_for_sensors")
     return [
         entity_id
         for entity_id in dict.fromkeys(sensors)
-        if entity_id not in bypassed and is_sensor_active(panel.hass, entity_id)
+        if entity_id not in bypassed and (
+            is_sensor_active(panel.hass, entity_id)
+            or (recovering and getattr(panel.hass.states.get(entity_id), "state", None) in _UNKNOWN_STATES)
+        )
     ]
 
 

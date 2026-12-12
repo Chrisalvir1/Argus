@@ -596,14 +596,39 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
         # Load dynamic mode configuration from storage
         self._ui_config = await async_load_ui_data(self.hass, self._config_entry.entry_id)
 
-        # Local-first recovery: prefer the last *committed* stable state.  We
-        # never restore a countdown, an entry delay, or a triggered state, so
-        # power recovery cannot replay an order that was already obsolete.
         runtime_state = await async_get_alarm_runtime_state(
             self.hass, self._config_entry.entry_id
         )
         restored_from_runtime = False
         runtime_value = runtime_state.get("state")
+        self._manual_hold = runtime_value == "disarmed" and runtime_state.get("manual_hold") is True
+        saved = runtime_state.get("arming")
+        if runtime_value == "arming" and isinstance(saved, dict):
+            try:
+                target = AlarmControlPanelState(saved["target"])
+                deadline = datetime.fromisoformat(saved["deadline"])
+                remaining = max(0, (deadline - datetime.now(timezone.utc)).total_seconds())
+            except (KeyError, ValueError, TypeError, OverflowError):
+                _LOGGER.error("Invalid Argus arming checkpoint")
+            else:
+                if target in ARMED_STATES:
+                    self._alarm_state = AlarmControlPanelState.ARMING
+                    self._arming_target = target
+                    self._arm_output_origin = "recovery"
+                    self._arm_request = {
+                        "generation": self._arm_generation, "target": target,
+                        "origin": "recovery", "deadline": saved["deadline"],
+                        "blocking_sensors": [], "recovered": True,
+                        "wait_for_sensors": saved.get("wait_for_sensors", True),
+                        "sensor_wait_started": saved.get("sensor_wait_started", False),
+                        "delay_elapsed": not remaining,
+                    }
+                    self._cycle_bypassed.update(
+                        sensor for sensor in self._sensors_for_state(target)
+                        if sensor in (runtime_state.get("cycle_bypassed_sensors") or [])
+                    )
+                    self._arm_request["blocking_sensors"] = self._open_blocking_sensors(target)
+                    restored_from_runtime = True
         if runtime_value:
             try:
                 candidate = AlarmControlPanelState("armed_away" if runtime_value == "armed_vacation" else runtime_value)
@@ -657,6 +682,15 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
             )
 
         await self._async_reconcile_state_schedule(runtime_state, recovering=True)
+        request = self._arm_request
+        if request and request.get("recovered"):
+            seconds = (datetime.fromisoformat(request["deadline"]) - datetime.now(timezone.utc)).total_seconds()
+            request["delay_elapsed"] = seconds <= 0
+            if seconds > 0:
+                self._arming_listener = async_call_later(
+                    self.hass, seconds,
+                    lambda now, generation=request["generation"]: self._async_finish_arming(now, generation),
+                )
         if not runtime_value:
             await self._async_persist_stable_state("legacy_restore")
 
@@ -766,22 +800,24 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
         is_scheduled_arm = scheduled_value in {
             "armed_home", "armed_away", "armed_night"
         }
+        if is_scheduled_arm and getattr(self, "_manual_hold", False):
+            return
         if self._alarm_state != scheduled_state and is_scheduled_arm:
             # Schedules must take the same pending/bypass-aware path as every
             # other arm request; never write an armed state directly.
             await self._async_arm(scheduled_state, origin="schedule_recovery" if recovering else "schedule")
         elif self._alarm_state != scheduled_state:
+            outputs = self._get_siren_entities()
             self._cancel_timers()
-            if scheduled_state == AlarmControlPanelState.DISARMED or self._alarm_state == AlarmControlPanelState.TRIGGERED:
-                await self._async_siren(False)
+            self._alarm_state = scheduled_state
+            if scheduled_state == AlarmControlPanelState.DISARMED:
+                await self._async_siren(False, outputs)
                 persistent_notification.async_dismiss(self.hass, "argus_triggered")
                 self._triggered_by = None
                 self._triggered_mode = None
-            if scheduled_state == AlarmControlPanelState.DISARMED:
                 self._cycle_bypassed.clear()
                 getattr(self, "_cycle_reincluded_at", {}).clear()
             self._advance_output_revision()
-            self._alarm_state = scheduled_state
             self.async_write_ha_state()
             await self._async_mqtt_publish()
         await self._async_persist_stable_state("schedule_recovery")
@@ -808,8 +844,9 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
         # an entry id, so preserve that behaviour for compatibility.
         if changed_entry_id and changed_entry_id != self._config_entry.entry_id:
             return
-        await self._async_cancel_arming_request("config_reload", disarm=True)
         self._ui_config = await async_load_ui_data(self.hass, self._config_entry.entry_id)
+        if self._arm_request:
+            await self._async_recheck_arm_request()
         # Re-subscribe sensors (picks up newly added/removed sensors from UI)
         if self._unsub_sensors:
             self._unsub_sensors()
@@ -954,15 +991,29 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
         if disarm and (had_request or self._alarm_state == AlarmControlPanelState.ARMING):
             self._alarm_state = AlarmControlPanelState.DISARMED
             self.async_write_ha_state()
-            await self._async_mqtt_publish()
             await self._async_persist_stable_state(reason)
+            await self._async_mqtt_publish()
         await async_append_audit_log(self.hass, "arming_cancelled", f"Armado cancelado: {reason}", user="Argus", metadata={"reason": reason}, entry_id=self._config_entry.entry_id)
 
     async def _async_persist_stable_state(self, source: str) -> None:
-        """Record the state after a real transition, never during a timer."""
+        """Store an absolute UTC deadline so downtime counts toward exit delay."""
+        request = getattr(self, "_arm_request", None)
+        arming = None
+        if request and self._alarm_state == AlarmControlPanelState.ARMING:
+            arming = {
+                "target": request["target"].value,
+                "deadline": request.get("deadline") or datetime.now(timezone.utc).isoformat(),
+                "wait_for_sensors": request["wait_for_sensors"],
+                "sensor_wait_started": request.get("sensor_wait_started", False),
+            }
+        if source in {"disarm", "cancelled_from_off"}:
+            self._manual_hold = True
+        elif arming or self._alarm_state in ARMED_STATES:
+            self._manual_hold = False
         await async_save_alarm_runtime_state(
             self.hass, self._config_entry.entry_id, self._alarm_state.value,
-            source=source, cycle_bypassed_sensors=sorted(self._cycle_bypassed),
+            source=source, arming=arming, manual_hold=getattr(self, "_manual_hold", False),
+            cycle_bypassed_sensors=sorted(self._cycle_bypassed),
         )
 
     def _requires_immediate_trigger(self, entity_id: str) -> bool:
@@ -1334,9 +1385,12 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
         """Auto-disarm after trigger_time expires."""
         # FIX v0.9.31: apagar sirenas primero, LUEGO limpiar estado
         async def _do_reset():
-            await self._async_siren(False)
-            self._triggered_mode = None
+            if self._alarm_state != AlarmControlPanelState.TRIGGERED:
+                return
+            outputs = self._get_siren_entities()
             self._alarm_state = AlarmControlPanelState.DISARMED
+            await self._async_siren(False, outputs)
+            self._triggered_mode = None
             self._triggered_by = None
             self.async_write_ha_state()
             await self._async_mqtt_publish()
@@ -1401,6 +1455,9 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
         async with self._siren_lock:
             sirens = self._get_siren_entities() if outputs is None else outputs
             if not activate:
+                if self._alarm_state == AlarmControlPanelState.DISARMED:
+                    sirens = list(dict.fromkeys([*sirens, *getattr(self, "_argus_light_restore", {}),
+                                                 *getattr(self, "_argus_flash_tasks", {})]))
                 required = set(self._active_panic_outputs)
                 if self._alarm_state == AlarmControlPanelState.TRIGGERED:
                     required.update(self._get_siren_entities())
@@ -1666,9 +1723,14 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
         self._alarm_state = AlarmControlPanelState.DISARMED
         self._triggered_by = None
         self.async_write_ha_state()
+        self._manual_hold = True
         self.hass.async_create_task(self._async_finish_disarm(
             caller_name, user_id, is_duress, sirens, revision
         ))
+        try:
+            await self._async_persist_stable_state("disarm")
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Argus: failed to persist disarmed state")
         return True
 
     async def _async_finish_disarm(self, caller_name, user_id, is_duress, sirens=None, revision=None) -> None:
@@ -1700,12 +1762,6 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
             await self._async_sync_panels(AlarmControlPanelState.DISARMED)
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Argus: failed to dispatch disarm to linked panels")
-        if not current():
-            return
-        try:
-            await self._async_persist_stable_state("disarm")
-        except Exception:  # noqa: BLE001
-            _LOGGER.exception("Argus: failed to persist disarmed state")
         if not current():
             return
         self.hass.async_create_task(self._evaluate_automations("disarmed"))
@@ -1845,6 +1901,8 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
         if arming_delay or (open_sensors and policy == "pending"):
             self._arming_target = target
             self._arm_request = {"generation": self._arm_generation, "target": target, "origin": origin, "blocking_sensors": open_sensors, "wait_for_sensors": policy == "pending", "delay_elapsed": not bool(arming_delay)}
+            self._arm_request["deadline"] = (datetime.now(timezone.utc) + timedelta(seconds=arming_delay)).isoformat()
+            self._arm_request["sensor_wait_started"] = bool(open_sensors and policy == "pending")
             # Publish the genuine transition. The Argus HomeKit adapter keeps
             # the requested Casa/Ausente/Noche target while CurrentState remains
             # disarmed, which is how Apple Home represents “Armando…”.
@@ -1871,6 +1929,7 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
                 ))
             if arming_delay:
                 self._arming_listener = async_call_later(self.hass, arming_delay, lambda now, generation=self._arm_generation: self._async_finish_arming(now, generation))
+            await self._async_persist_stable_state("arming")
             _LOGGER.info("Argus: HomeKit-safe arming request %s in %s seconds", target, arming_delay)
             return
 

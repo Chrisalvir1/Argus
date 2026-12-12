@@ -519,11 +519,15 @@ async def async_get_audit_log(hass: HomeAssistant, entry_id: str | None = None) 
 async def async_save_alarm_runtime_state(
     hass: HomeAssistant, entry_id: str, state: str, *, source: str,
     cycle_bypassed_sensors: list[str] | None = None,
+    arming: dict | None = None, manual_hold: bool = False,
 ) -> None:
     # Keep older persisted vacation states secure while exposing only the supported modes.
     if state == "armed_vacation":
         state = "armed_away"
-    if state not in {"disarmed", "armed_home", "armed_away", "armed_night"}:
+    if state == "arming":
+        if not arming or arming.get("target") not in {"armed_home", "armed_away", "armed_night"}:
+            return
+    elif state not in {"disarmed", "armed_home", "armed_away", "armed_night"}:
         return
     async with _storage_lock(hass):
         current = await async_load_ui_data(hass, entry_id)
@@ -531,6 +535,8 @@ async def async_save_alarm_runtime_state(
             "state": state,
             "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
             "source": str(source)[:64],
+            "manual_hold": state == "disarmed" and manual_hold,
+            "arming": arming if state == "arming" else None,
             "cycle_bypassed_sensors": cycle_bypassed_sensors or [] if state != "disarmed" else [],
         }
         await _store(hass, entry_id).async_save(current)

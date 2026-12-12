@@ -1,0 +1,73 @@
+"""Exercise startup against the real HA entity with mocked I/O."""
+from contextlib import ExitStack
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+from unittest import IsolatedAsyncioTestCase
+from unittest.mock import AsyncMock, Mock, patch
+
+from custom_components.argus import alarm_control_panel as alarm
+from custom_components.argus.sensor_state_runtime import open_blocking_sensors
+
+State = alarm.AlarmControlPanelState
+
+
+class Restart(IsolatedAsyncioTestCase):
+    async def start(self, runtime, schedule=None):
+        panel = object.__new__(alarm.ArgusAlarmPanel)
+        panel.hass = Mock(data={})
+        panel.hass.states = {}
+        panel._config_entry = SimpleNamespace(entry_id="test")
+        panel._arm_generation = 0
+        panel._arm_request = None
+        panel._alarm_state = State.DISARMED
+        panel._cycle_bypassed = set()
+        panel._mode_config = lambda key: {"sensors": ["binary_sensor.door"]}
+        panel._sensors_for_state = lambda target: ["binary_sensor.door"]
+        panel._open_blocking_sensors = lambda target: open_blocking_sensors(panel, target)
+        panel._all_sensors = lambda: []
+        panel.async_get_last_state = AsyncMock(return_value=None)
+        panel._latest_scheduled_transition = lambda: schedule
+        panel._mqtt_enabled = False
+        panel._apply_mqtt_topics = Mock()
+        panel._get_mode_val = lambda *args: False
+        panel.async_on_remove = Mock()
+        panel._async_arm = AsyncMock()
+        panel._async_siren = AsyncMock()
+        panel._async_persist_stable_state = AsyncMock()
+        panel._async_mqtt_publish = AsyncMock()
+        panel.async_write_ha_state = Mock()
+        panel._get_siren_entities = lambda: []
+        panel._arming_listener = panel._entry_listener = panel._trigger_listener = panel._confirmation_listener = None
+        panel._confirmation_events = {}
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(alarm.AlarmControlPanelEntity, "async_added_to_hass", AsyncMock()))
+            for name in ("async_append_audit_log", "async_dispatcher_connect", "async_track_time_interval",
+                         "persistent_notification", "async_call_later"):
+                stack.enter_context(patch.object(alarm, name))
+            stack.enter_context(patch.object(alarm, "async_load_ui_data", AsyncMock(return_value={})))
+            stack.enter_context(patch.object(alarm, "async_get_alarm_runtime_state", AsyncMock(return_value=runtime)))
+            await panel.async_added_to_hass()
+        return panel
+
+    async def test_wait_and_schedule(self):
+        now = datetime.now(timezone.utc)
+        runtime = {"state": "arming", "updated_at": (now - timedelta(hours=1)).isoformat(),
+                   "arming": {"target": "armed_night", "deadline": (now + timedelta(minutes=1)).isoformat(),
+                              "wait_for_sensors": True}}
+        panel = await self.start(runtime)
+        self.assertEqual(panel._alarm_state, State.ARMING)
+        self.assertFalse(panel._arm_request["delay_elapsed"])
+        self.assertIsNotNone(panel._arming_listener)
+        for value, blocked in [("unavailable", True), ("off", False), ("on", True)]:
+            panel.hass.states["binary_sensor.door"] = SimpleNamespace(state=value)
+            self.assertEqual(bool(panel._open_blocking_sensors(State.ARMED_NIGHT)), blocked)
+        runtime["arming"]["deadline"] = (now - timedelta(seconds=1)).isoformat()
+        self.assertTrue((await self.start(runtime))._arm_request["delay_elapsed"])
+        panel = await self.start(runtime, (now, "disarmed", "morning"))
+        self.assertEqual(panel._alarm_state, State.DISARMED)
+        self.assertIsNone(panel._arm_request)
+
+    async def test_manual_hold_survives_later_schedule(self):
+        panel = await self.start({"state": "disarmed", "manual_hold": True},
+                                 (datetime.now(timezone.utc), "armed_away", "night"))
+        panel._async_arm.assert_not_awaited()

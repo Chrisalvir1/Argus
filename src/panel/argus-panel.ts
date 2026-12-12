@@ -1586,6 +1586,11 @@ class ArgusPanel extends HTMLElement {
     const topbar = this.shadowRoot?.querySelector('.hero.argus-floating-topbar') as HTMLElement | null;
     const sentinel = this.shadowRoot?.getElementById('argus-topbar-sentinel') as HTMLElement | null;
     if (!topbar || !sentinel) return;
+    if (this.classList.contains('argus-lovelace-card')) {
+      topbar.style.setProperty('display', 'none', 'important');
+      sentinel.style.height = '0px';
+      return;
+    }
     const rect = this.getBoundingClientRect();
     if (!rect.width) return;
     const isFullscreen = this.classList.contains('fullscreen-active')
