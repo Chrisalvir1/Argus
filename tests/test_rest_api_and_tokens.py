@@ -41,11 +41,16 @@ class AccessTokenAndLogBufferTests(unittest.IsolatedAsyncioTestCase):
 
         # Provide minimal HA stubs so access_tokens.py & rest_api.py load cleanly without HA
         ha_mod = types.ModuleType("homeassistant")
+        ha_mod.__path__ = []
+        ha_const = types.ModuleType("homeassistant.const")
+        ha_const.CONF_CODE = "code"
+        ha_const.CONF_NAME = "name"
         ha_core = types.ModuleType("homeassistant.core")
         ha_core.HomeAssistant = object
         ha_core.Event = object
         ha_core.callback = lambda fn: fn
         ha_helpers = types.ModuleType("homeassistant.helpers")
+        ha_helpers.__path__ = []
         ha_storage = types.ModuleType("homeassistant.helpers.storage")
 
         class FakeStore:
@@ -65,6 +70,7 @@ class AccessTokenAndLogBufferTests(unittest.IsolatedAsyncioTestCase):
         ha_storage.Store = FakeStore
         with unittest.mock.patch.dict(sys.modules, {
             "homeassistant": ha_mod,
+            "homeassistant.const": ha_const,
             "homeassistant.core": ha_core,
             "homeassistant.helpers": ha_helpers,
             "homeassistant.helpers.storage": ha_storage,
