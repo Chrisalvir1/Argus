@@ -65,6 +65,17 @@ class RgbAlarmRestorationTests(IsolatedAsyncioTestCase):
         await asyncio.sleep(0)
         self.assertEqual(self.services.call_count, count)
 
+    async def test_disarmed_panel_turns_off_even_previously_on_rgb(self):
+        panel = self.panel()
+        dispatch = namespace['_async_dispatch_with_output_profiles']
+        await dispatch(panel, True, ['light.test'])
+        await asyncio.sleep(0)
+        panel._alarm_state = 'disarmed'
+        await dispatch(panel, False, ['light.test'])
+        self.assertEqual(self.services.call_args.args[:2], ('light', 'turn_off'))
+        self.assertFalse(panel._argus_flash_tasks)
+        self.assertFalse(panel._argus_light_restore)
+
     async def test_previous_off_state_returns_to_off(self):
         panel = self.panel(state='off')
         snapshot = namespace['_capture_light_state'](panel.hass, 'light.test')

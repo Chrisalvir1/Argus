@@ -38,6 +38,7 @@ def fixture(state):
         _evaluate_automations=AsyncMock(),
         _async_finish_trigger=AsyncMock(),
         _async_finish_disarm=AsyncMock(),
+        _async_persist_stable_state=AsyncMock(),
         async_write_ha_state=Mock(),
     )
 

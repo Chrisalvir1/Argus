@@ -7,13 +7,13 @@ Home Assistant puede generar un paquete de diagnóstico de Argus con conteos de 
 
 **Sistema Integral de Seguridad Residencial Inteligente, Local y Profesional para Home Assistant**
 
-### Argus v3.8.8
+### Argus v3.8.9
 
 Dashboard contextual, zonas opcionales, armado en espera, bypass temporal con reincorporación manual, diagnóstico y pruebas de sensores, voz general y accesibilidad.
 
 **Actualización desde v2.6.8:** conserva la integración existente y sus entidades. Lee la [guía de migración](docs/MIGRATION_3.0.0.md) y las [notas de versión](docs/RELEASE_NOTES_3.0.0.md) antes de actualizar. Las novedades se configuran voluntariamente; no es obligatorio activar Zonas.
 
-Objetivo de compatibilidad: Home Assistant Core 2026.11.3 y validación adicional con 2026.12.0. El frontend compilado está incluido; Node.js no es necesario para instalar Argus.
+Objetivo de compatibilidad: Home Assistant Core 2026.12.2, verificado con pruebas de backend y CI. El frontend compilado está incluido; Node.js no es necesario para instalar Argus.
 
 <br>
 
@@ -26,6 +26,10 @@ Objetivo de compatibilidad: Home Assistant Core 2026.11.3 y validación adiciona
 </div>
 
 ---
+
+## Cambios en v3.8.9
+
+Recuperación segura del estado armado y del armado en espera tras reiniciar, respeto al desarmado manual frente al horario, sensores abiertos detectados al recuperar Argus, apagado de luces de alarma al desarmar y barra superior oculta en Argus Card dentro de Lovelace. [Notas de versión](docs/RELEASE_NOTES_3.8.9.md).
 
 ## Cambios en v3.8.8
 

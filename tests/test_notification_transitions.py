@@ -32,7 +32,7 @@ class NotificationTransitions(unittest.IsolatedAsyncioTestCase):
             hass=SimpleNamespace(data={}, async_create_task=lambda coro: tasks.append(asyncio.create_task(coro))),
             _require_alarm_actor_permission=AsyncMock(), _get_siren_entities=lambda: [],
             _active_panic_outputs=(), _cancel_timers=Mock(), _cycle_bypassed=set(),
-            async_write_ha_state=Mock(), _async_finish_disarm=AsyncMock())
+            async_write_ha_state=Mock(), _async_finish_disarm=AsyncMock(), _async_persist_stable_state=AsyncMock())
         async def actor(_context=None):
             await asyncio.sleep(0)
             return 'Chris'
@@ -42,6 +42,8 @@ class NotificationTransitions(unittest.IsolatedAsyncioTestCase):
         await disarm(panel)
         await asyncio.gather(*tasks)
         self.assertEqual(len(tasks), 1)
+        panel._async_persist_stable_state.assert_awaited_once_with("disarm")
+        self.assertTrue(panel._manual_hold)
         panel._async_finish_disarm.assert_awaited_once()
         self.assertEqual(panel._async_finish_disarm.call_args.args[0], 'Chris')
 

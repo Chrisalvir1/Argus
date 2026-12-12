@@ -2911,3 +2911,8 @@
     transform: none !important;
   }
 }
+
+:host(.argus-lovelace-card) .hero.argus-floating-topbar,
+:host(.argus-lovelace-card) #argus-topbar-sentinel {
+  display: none !important;
+}

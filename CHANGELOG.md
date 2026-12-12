@@ -1,3 +1,12 @@
+## [3.8.9] - 2026-12-12
+
+- Recupera el estado de armado y solicitudes pendientes tras reiniciar, vuelve a evaluar sensores y activa la alarma ante contactos que quedaron abiertos durante la desconexión.
+- Conserva el desarmado manual frente al horario hasta un nuevo armado manual.
+- Apaga las luces usadas como salida de alarma al desarmar y cancela sus pulsos.
+- Oculta la barra superior en Argus Card embebida en Lovelace.
+- Backend y compatibilidad CI actualizados a Home Assistant 2026.12.2.
+- [Notas de versión](docs/RELEASE_NOTES_3.8.9.md)
+
 ## [3.8.8] - 2026-12-10
 
 - **Armado en espera completo**: anuncia `{closed}. Falta {sensors}.` al cerrar sensores intermedios (incluyendo `cerrado`/`está abierto`) y anuncia `Todos los sensores cerrados. Argus armado en modo {mode}.` al cerrar el último sensor incluso sin retardo de salida (`arming_time = 0`).
