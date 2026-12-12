@@ -454,8 +454,12 @@ def install_sensor_state_runtime() -> None:
 
     async def added_with_reconciliation(self) -> None:
         await original_added(self)
-        self._argus_last_active_sensors = active_for_state(
-            self, self._alarm_state
+        # Treat active contacts observed at startup as new intrusion signals.
+        # Seeding the baseline from the current state would silently accept a
+        # sensor left open while HA was offline.
+        self._argus_last_active_sensors = (
+            set() if self._alarm_state in _ARMED_STATES
+            else active_for_state(self, self._alarm_state)
         )
         if self._alarm_state in _ARMED_STATES and hasattr(self, "_mode_config"):
             mode = self._alarm_state.value.replace("armed_", "")
