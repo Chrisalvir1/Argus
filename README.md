@@ -7,7 +7,7 @@ Home Assistant puede generar un paquete de diagnóstico de Argus con conteos de 
 
 **Sistema Integral de Seguridad Residencial Inteligente, Local y Profesional para Home Assistant**
 
-### Argus v3.8.9
+### Argus v3.9.0
 
 Dashboard contextual, zonas opcionales, armado en espera, bypass temporal con reincorporación manual, diagnóstico y pruebas de sensores, voz general y accesibilidad.
 
@@ -26,6 +26,10 @@ Objetivo de compatibilidad: Home Assistant Core 2026.12.2, verificado con prueba
 </div>
 
 ---
+
+## Cambios en v3.9.0
+
+API REST v1, WebSocket en vivo (`/api/argus/v1/ws`), generación automática de Access Tokens en Configuraciones de Argus, normalización de nombres en MAYÚSCULAS para TTS (`Portón Vehicular`) y corrección del anuncio `Todos los sensores cerrados. Argus armado en modo {mode}.`. [Notas de versión](docs/RELEASE_NOTES_3.9.0.md) · [Roadmap API](docs/STANDALONE_API_ROADMAP.md).
 
 ## Cambios en v3.8.9
 

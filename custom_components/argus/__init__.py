@@ -6,7 +6,7 @@ import shutil
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from . import const, output_profiles, personalization, websocket_api
+from . import const, output_profiles, personalization, rest_api, websocket_api
 from .const import DOMAIN,PLATFORMS,CONF_ARMING_VOICE_ENABLED,CONF_ARMING_VOICE_TTS,CONF_ARMING_VOICE_PLAYERS,CONF_ARMING_VOICE_MESSAGE_START,CONF_ARMING_VOICE_MESSAGE_REMAINING,CONF_ARMING_VOICE_MESSAGE_LAST,CONF_ARMING_VOICE_MESSAGE_COMPLETE,CONF_ARMING_VOICE_MESSAGE_ARMED,CONF_ARMING_VOICE_MESSAGE_CANCELLED,CONF_ARMING_VOICE_MESSAGE_TRIGGERED,CONF_ARMING_VOICE_MESSAGE_ADDITIONAL_TRIGGERED,CONF_ARMING_VOICE_MESSAGE_ALARM_SENSOR_CLOSED
 from .homekit_runtime import install_homekit_runtime
 from .arming_transition_runtime import install_arming_transition_runtime
@@ -73,7 +73,7 @@ async def async_setup(hass:HomeAssistant,config:dict)->bool:
     hass.data.setdefault(DOMAIN,{});_load_yaml_voice(hass,config);install_homekit_runtime(hass);install_safety_runtime();install_arming_transition_runtime();install_trigger_voice();install_sensor_state_runtime();_schedule_brand_assets(hass);await async_register_panel(hass);_async_register_websocket_once(hass);return True
 def _async_register_websocket_once(hass):
     if hass.data[DOMAIN].get(_WS_REGISTERED_KEY):return
-    install_media_websocket(websocket_api);websocket_api.async_register_websocket_api(hass);personalization.async_register_personalization_api(hass);output_profiles.async_register_output_profiles_api(hass);output_profiles.install_output_profile_runtime();hass.data[DOMAIN][_WS_REGISTERED_KEY]=True
+    install_media_websocket(websocket_api);websocket_api.async_register_websocket_api(hass);personalization.async_register_personalization_api(hass);output_profiles.async_register_output_profiles_api(hass);output_profiles.install_output_profile_runtime();rest_api.async_register_rest_api(hass);hass.data[DOMAIN][_WS_REGISTERED_KEY]=True
 from .presence import PresenceManager
 async def async_setup_entry(hass:HomeAssistant,entry:ConfigEntry)->bool:
     from .voice_settings import resolve_voice_settings
