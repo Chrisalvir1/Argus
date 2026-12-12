@@ -239,6 +239,17 @@ _tmpl.innerHTML = `
             <div id="notif-status" class="status" style="margin-top:8px;text-align:center;font-size:12px;font-weight:bold;min-height:18px"></div>
           </div>
 
+          <div class="access-section" id="access-tokens-section">
+            <h3 id="h-access-tokens">🔑 Access Tokens (API REST v1 & WebSocket)</h3>
+            <p class="small" id="p-tokens-desc" style="margin:0 0 12px;opacity:.75">Genera tokens para controlar Argus, leer logs en vivo y conectar paneles externos.</p>
+            <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
+              <input id="argus-token-name" class="glass-control" placeholder="Panel Externo" style="flex:1;min-width:140px" />
+              <button type="button" class="primary" id="btn-generate-token" style="white-space:nowrap">✨ Generar Token</button>
+            </div>
+            <div id="argus-generated-token-box" style="display:none;padding:10px 12px;margin-bottom:10px;border-radius:12px;background:rgba(52,211,153,0.14);border:1px solid rgba(52,211,153,0.45);font-size:12px;word-break:break-all"></div>
+            <div id="argus-tokens-list" style="display:grid;gap:8px"></div>
+          </div>
+
         </div>
       </section>
 
@@ -1170,6 +1181,7 @@ class ArgusPanel extends HTMLElement {
     this._renderAutomations();
     this._renderNotifications();
     this._renderUsers();
+    void this._renderAccessTokens();
     this._renderSosOutputs();
     if (typeof this._renderHealthCenter === 'function') this._renderHealthCenter();
     if (typeof this._renderStateSchedule === 'function') this._renderStateSchedule();
@@ -5232,6 +5244,100 @@ class ArgusPanel extends HTMLElement {
   }
 
   /* ── Users ───────────────────────────────────────────────────────── */
+  async _renderAccessTokens() {
+    const section = this.shadowRoot?.getElementById('access-tokens-section') as HTMLElement | null;
+    const list = this.shadowRoot?.getElementById('argus-tokens-list') as HTMLElement | null;
+    const btn = this.shadowRoot?.getElementById('btn-generate-token') as HTMLButtonElement | null;
+    const nameInput = this.shadowRoot?.getElementById('argus-token-name') as HTMLInputElement | null;
+    const box = this.shadowRoot?.getElementById('argus-generated-token-box') as HTMLElement | null;
+    if (!section || !list) return;
+    if (!this._isAdmin) {
+      section.style.display = 'none';
+      return;
+    }
+    section.style.display = '';
+    const isEn = this._getCurrentLangCode() === 'en';
+    const titleEl = this.shadowRoot?.getElementById('h-access-tokens');
+    const descEl = this.shadowRoot?.getElementById('p-tokens-desc');
+    if (titleEl) titleEl.textContent = isEn ? '🔑 Access Tokens (REST API v1 & WebSocket)' : '🔑 Access Tokens (API REST v1 & WebSocket)';
+    if (descEl) descEl.textContent = isEn
+      ? 'Generate Bearer tokens for external panels, REST v1 (/api/argus/v1/status), and live WebSocket (/api/argus/v1/ws).'
+      : 'Genera tokens Bearer para paneles externos, API REST v1 (/api/argus/v1/status) y WebSocket en vivo (/api/argus/v1/ws).';
+    if (btn) btn.textContent = isEn ? '✨ Generate Token' : '✨ Generar Token';
+
+    const showToken = (raw: string, label: string) => {
+      if (!box || !raw) return;
+      box.style.display = 'block';
+      box.innerHTML = `<div style="font-weight:700;margin-bottom:4px">${this._escapeHtml(label)}</div>`
+        + `<code style="display:block;padding:6px 8px;border-radius:8px;background:rgba(0,0,0,0.35);margin-bottom:6px">${this._escapeHtml(raw)}</code>`
+        + `<button type="button" class="ghost" data-copy-token="${this._escapeHtml(raw)}" style="padding:4px 10px;font-size:11px">${isEn ? '📋 Copy' : '📋 Copiar'}</button>`;
+      box.querySelector('[data-copy-token]')?.addEventListener('click', () => {
+        navigator.clipboard?.writeText(raw).catch(() => {});
+      });
+    };
+
+    if (btn && !btn.dataset.bound) {
+      btn.dataset.bound = '1';
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        try {
+          const created = await this._send('argus/generate_access_token', {
+            entry_id: this._zoneEntryId(),
+            name: nameInput?.value?.trim() || (isEn ? 'External Panel' : 'Panel Externo'),
+          });
+          if (created?.token) {
+            showToken(created.token, isEn ? 'New Access Token (save it now):' : 'Nuevo Access Token generado (guárdalo ahora):');
+          }
+          if (nameInput) nameInput.value = '';
+          await this._renderAccessTokens();
+        } catch (err: any) {
+          if (box) {
+            box.style.display = 'block';
+            box.textContent = err?.message || 'Error';
+          }
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    }
+
+    try {
+      const res = await this._send('argus/get_access_tokens', { entry_id: this._zoneEntryId() });
+      if (res?.bootstrap_token) {
+        showToken(res.bootstrap_token, isEn ? 'Initial auto-generated token:' : 'Access Token inicial autogenerado:');
+      }
+      const tokens = Array.isArray(res?.tokens) ? res.tokens : [];
+      if (!tokens.length) {
+        list.innerHTML = `<div class="small" style="opacity:.7">${isEn ? 'No active tokens.' : 'No hay tokens activos.'}</div>`;
+        return;
+      }
+      list.innerHTML = tokens.map((tok: any) => `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:12px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.04)">
+          <div style="min-width:0">
+            <div style="font-weight:700;font-size:12.5px">${this._escapeHtml(tok.name || '')}</div>
+            <div style="font-size:11px;opacity:.7">${this._escapeHtml(tok.prefix || '')}... · ${this._escapeHtml((tok.scopes || []).join(', '))}</div>
+          </div>
+          <button type="button" class="ghost danger" data-revoke-token="${this._escapeHtml(tok.id)}" style="padding:5px 10px;font-size:11px;flex-shrink:0">${isEn ? 'Revoke' : 'Revocar'}</button>
+        </div>
+      `).join('');
+      list.querySelectorAll<HTMLButtonElement>('[data-revoke-token]').forEach(revBtn => {
+        revBtn.addEventListener('click', async () => {
+          const id = revBtn.dataset.revokeToken;
+          if (!id) return;
+          revBtn.disabled = true;
+          try {
+            await this._send('argus/revoke_access_token', { entry_id: this._zoneEntryId(), token_id: id });
+            await this._renderAccessTokens();
+          } finally {
+            revBtn.disabled = false;
+          }
+        });
+      });
+    } catch {
+      list.innerHTML = '';
+    }
+  }
+
   _renderUsers() {
     const el = this.shadowRoot.getElementById('users-list');
     if (!el) return;
@@ -5356,6 +5462,7 @@ class ArgusPanel extends HTMLElement {
                   if (resp && resp.ui) { this._ui = resp.ui; this._users = resp.ui.users || nextUsers; }
                   else { this._users = nextUsers; }
                   this._renderUsers();
+    void this._renderAccessTokens();
                 } catch (e) {
                   this._showArgusConfirmModal(e.message || this._format('generic_error', { error: e }), { confirmLabel: 'OK' });
                 }
@@ -5382,6 +5489,7 @@ class ArgusPanel extends HTMLElement {
                   const dash = await this._send('argus/dashboard');
                   if (dash && dash.users) { this._users = dash.users; }
                   this._renderUsers();
+    void this._renderAccessTokens();
                 } catch (e) {
                   this._showArgusConfirmModal(e.message || this._format('generic_error', { error: e }), { confirmLabel: 'OK' });
                 }
@@ -5411,6 +5519,7 @@ class ArgusPanel extends HTMLElement {
                 if (resp && resp.ui) { this._ui = resp.ui; this._users = resp.ui.users || nextUsers; }
                 else { this._users = nextUsers; }
                 this._renderUsers();
+    void this._renderAccessTokens();
               } catch (e) {
                 this._showArgusConfirmModal(e.message || this._format('generic_error', { error: e }), { confirmLabel: 'OK' });
               }
@@ -5446,6 +5555,7 @@ class ArgusPanel extends HTMLElement {
                     this._users = nextUsers;
                   }
                   this._renderUsers();
+    void this._renderAccessTokens();
                 } catch (e) {
                   this._showArgusConfirmModal(e.message || this._format('generic_error', { error: e }), { confirmLabel: 'OK' });
                 }
@@ -5478,6 +5588,7 @@ class ArgusPanel extends HTMLElement {
                     this._users = nextUsers;
                   }
                   this._renderUsers();
+    void this._renderAccessTokens();
                 } catch (e) {
                   this._showArgusConfirmModal(e.message || this._format('generic_error', { error: e }), { confirmLabel: 'OK' });
                 }
@@ -5506,6 +5617,7 @@ class ArgusPanel extends HTMLElement {
                     this._users = nextUsers;
                   }
                   this._renderUsers();
+    void this._renderAccessTokens();
                 } catch (e) {
                   this._showArgusConfirmModal(e.message || this._format('generic_error', { error: e }), { confirmLabel: 'OK' });
                 }

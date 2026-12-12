@@ -228,6 +228,9 @@ def async_register_websocket_api(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_argus_import_alarmo)
     websocket_api.async_register_command(hass, ws_argus_get_profile_theme)
     websocket_api.async_register_command(hass, ws_argus_save_profile_theme)
+    websocket_api.async_register_command(hass, ws_argus_get_access_tokens)
+    websocket_api.async_register_command(hass, ws_argus_generate_access_token)
+    websocket_api.async_register_command(hass, ws_argus_revoke_access_token)
     websocket_api.async_register_command(hass, ws_argus_validate_master_pin)
     websocket_api.async_register_command(hass, ws_argus_cycle_bypass)
     websocket_api.async_register_command(hass, ws_argus_subscribe_walk_test)
@@ -2152,3 +2155,88 @@ async def ws_argus_cycle_bypass(hass, connection, msg) -> None:
         connection.send_error(msg["id"], "action_failed", str(err))
         return
     connection.send_result(msg["id"], {"success": True})
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "argus/get_access_tokens",
+    vol.Optional("entry_id"): str,
+})
+@websocket_api.async_response
+async def ws_argus_get_access_tokens(hass, connection, msg) -> None:
+    from .access_tokens import ALL_SCOPES, async_get_token_manager
+
+    entry_id = _resolve_entry_id(hass, msg.get("entry_id"))
+    try:
+        await _require_argus_admin(hass, connection, entry_id)
+    except ArgusAuthError as err:
+        connection.send_error(msg["id"], err.code, err.message)
+        return
+    manager = await async_get_token_manager(hass, auto_bootstrap=True)
+    connection.send_result(msg["id"], {
+        "available_scopes": list(ALL_SCOPES),
+        "tokens": manager.list_tokens(include_revoked=False),
+        "bootstrap_token": manager.bootstrap_plaintext_token,
+    })
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "argus/generate_access_token",
+    vol.Optional("entry_id"): str,
+    vol.Optional("name"): str,
+    vol.Optional("scopes"): list,
+    vol.Optional("expires_in_days"): vol.Any(None, int),
+})
+@websocket_api.async_response
+async def ws_argus_generate_access_token(hass, connection, msg) -> None:
+    from .access_tokens import async_get_token_manager
+
+    entry_id = _resolve_entry_id(hass, msg.get("entry_id"))
+    try:
+        profile, _ = await _require_argus_admin(hass, connection, entry_id)
+    except ArgusAuthError as err:
+        connection.send_error(msg["id"], err.code, err.message)
+        return
+    manager = await async_get_token_manager(hass, auto_bootstrap=False)
+    created = await manager.async_generate_token(
+        name=str(msg.get("name") or "Panel Externo"),
+        scopes=msg.get("scopes"),
+        expires_in_days=msg.get("expires_in_days"),
+    )
+    await async_append_audit_log(
+        hass,
+        "access_token_generated",
+        f"Access Token generado: {created['name']}",
+        user=profile.get("name", "Admin"),
+        entry_id=entry_id,
+    )
+    connection.send_result(msg["id"], created)
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "argus/revoke_access_token",
+    vol.Optional("entry_id"): str,
+    vol.Required("token_id"): str,
+})
+@websocket_api.async_response
+async def ws_argus_revoke_access_token(hass, connection, msg) -> None:
+    from .access_tokens import async_get_token_manager
+
+    entry_id = _resolve_entry_id(hass, msg.get("entry_id"))
+    try:
+        profile, _ = await _require_argus_admin(hass, connection, entry_id)
+    except ArgusAuthError as err:
+        connection.send_error(msg["id"], err.code, err.message)
+        return
+    manager = await async_get_token_manager(hass, auto_bootstrap=False)
+    revoked = await manager.async_revoke(msg["token_id"])
+    if not revoked:
+        connection.send_error(msg["id"], "not_found", "Token no encontrado")
+        return
+    await async_append_audit_log(
+        hass,
+        "access_token_revoked",
+        f"Access Token revocado: {msg['token_id']}",
+        user=profile.get("name", "Admin"),
+        entry_id=entry_id,
+    )
+    connection.send_result(msg["id"], {"revoked": True, "id": msg["token_id"]})

@@ -1,3 +1,14 @@
+## [3.9.0] - 2026-12-12
+
+- **API REST v1, WebSocket en vivo y Access Tokens en Home Assistant**:
+  - Generación automática y gestión de Access Tokens Bearer (`argus_tok_...`) desde **Configuraciones de Argus → Control de Acceso y Usuarios**.
+  - Endpoints REST `/api/argus/v1/{health,status,alarm/arm,alarm/disarm,alarm/sos,logs,audit,settings/tokens*}` y stream WebSocket `/api/argus/v1/ws?token=...&channels=events,logs`.
+  - Documentación y hoja de ruta en [docs/STANDALONE_API_ROADMAP.md](docs/STANDALONE_API_ROADMAP.md).
+- **Correcciones TTS**:
+  - Normaliza nombres de dispositivos/sensores en MAYÚSCULAS (`PORTÓN VEHICULAR` → `Portón Vehicular`) para que Google TTS no los deletree letra por letra.
+  - Corrige `_voice_expected_states` al cerrar el último sensor en armado en espera para garantizar que siempre anuncie `Todos los sensores cerrados. Argus armado en modo {mode}.` (mientras que si todos ya estaban cerrados al inicio dice `Argus armado en modo {mode}.`).
+- [Notas de versión](docs/RELEASE_NOTES_3.9.0.md)
+
 ## [3.8.9] - 2026-12-12
 
 - Recupera el estado de armado y solicitudes pendientes tras reiniciar, vuelve a evaluar sensores y activa la alarma ante contactos que quedaron abiertos durante la desconexión.

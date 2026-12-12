@@ -41,6 +41,25 @@ def _options(hass, entry):
     merged["_voice_created_at"] = time.monotonic()
     return merged
 
+_TTS_KEEP_UPPER = frozenset({"TV", "AC", "CO", "CO2", "LED", "UPS", "SOS", "HA", "PIN", "USB", "IP", "NVR", "DVR"})
+
+
+def _normalize_spoken_name(raw_name: str) -> str:
+    """Prevent TTS engines from spelling out ALL-CAPS device/sensor names letter-by-letter."""
+    cleaned = str(raw_name or "").replace("_", " ").strip()
+    words = cleaned.split()
+    if len(words) > 1 and words[0].casefold() == words[1].casefold():
+        words = words[1:]
+    normalized = []
+    for word in words:
+        alpha = "".join(ch for ch in word if ch.isalpha())
+        if len(alpha) >= 2 and alpha.isupper() and word.upper() not in _TTS_KEEP_UPPER:
+            normalized.append(word[0].upper() + word[1:].lower())
+        else:
+            normalized.append(word)
+    return " ".join(normalized)
+
+
 def _sensor_identity(hass, entity_id):
     state = hass.states.get(entity_id)
     entry = er.async_get(hass).async_get(entity_id)
@@ -48,9 +67,7 @@ def _sensor_identity(hass, entity_id):
     name = (device.name_by_user or device.name) if device else None
     if not name and entry: name = entry.name
     if not name and state: name = state.attributes.get("friendly_name")
-    name = str(name or entity_id).strip()
-    parts = name.split()
-    if len(parts) > 1 and parts[0].casefold() == parts[1].casefold(): name = ' '.join(parts[1:])
+    name = _normalize_spoken_name(str(name or entity_id))
     return {
         "entity_id": entity_id, "name": name, "state": state.state if state else "unavailable",
         "unique_id": entry.unique_id if entry else None, "device_id": entry.device_id if entry else None,
@@ -279,7 +296,7 @@ async def async_announce_arming_wait_update(hass, config_entry, *, alarm_entity_
   options = _options(hass, config_entry)
   if event_revision is not None: options["_voice_revision"] = event_revision
   options["_voice_alarm_entity_id"] = alarm_entity_id
-  options["_voice_expected_states"] = {target} if committed else {"arming", "disarmed"}
+  options["_voice_expected_states"] = {target} if committed else ({"arming", target, "disarmed"} if not current else {"arming", "disarmed"})
   lang = await _get_language(hass, config_entry)
   ui_data = await async_load_ui_data(hass, config_entry.entry_id)
   zones = ui_data.get("zones", [])
