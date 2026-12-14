@@ -1,9 +1,9 @@
 {
   "compilerOptions": {
-    "target": "ES2026",
+    "target": "ES2025",
     "useDefineForClassFields": true,
     "lib": [
-      "ES2026",
+      "ES2025",
       "DOM",
       "DOM.Iterable"
     ],

@@ -18,7 +18,7 @@ class TestReactDashboardLayoutContract(unittest.TestCase):
         cls.bootstrap=(WWW/'argus-bootstrap.js').read_text(encoding='utf-8')
         cls.package=json.loads((ROOT/'package.json').read_text(encoding='utf-8'))
     def test_real_react_grid_layout_dependencies(self):
-        self.assertEqual(self.package['dependencies']['react-grid-layout'],'^2.3.0')
+        self.assertEqual(self.package['dependencies']['react-grid-layout'],'^2.4.0')
         self.assertIn('react-resizable',self.package['dependencies'])
     def test_grid_renders_gesture_previews_without_builtin_reordering(self):
         for token in ['layouts={displayedLayouts}', 'compactType={null}', 'preventCollision',
