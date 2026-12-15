@@ -12,7 +12,7 @@ Base v3.9.0 (e2ba045). Se mantienen la versión de producto y el manifest sin re
 | Vite | 8.4.1 | 8.4.3 |
 | TypeScript | 7.1.1-rc | 7.1.1-rc estable |
 | setup-node | 7.1.0 | 7.2.0 |
-| upload-artifact | v4 | 7.1.1-rc |
+| upload-artifact | v4 | 7.0.2 |
 | uv | 0.13.12 | 0.13.15 |
 | Ruff | 0.17.6 | 0.17.7 |
 
