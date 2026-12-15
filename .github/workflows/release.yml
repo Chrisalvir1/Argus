@@ -55,12 +55,12 @@ jobs:
             node --check "$file"
           done
 
-      - name: Build React dashboard with TypeScript 7.0.2 and Vite
+      - name: Build React dashboard with TypeScript 7.1.1-rc and Vite
         run: |
           set -euo pipefail
           npm install --global "$(node -p 'require("./package.json").packageManager')"
           pnpm install --frozen-lockfile --strict-peer-dependencies
-          test "$(pnpm exec tsc --version)" = "Version 7.0.2"
+          test "$(pnpm exec tsc --version)" = "Version 7.1.1-rc"
           pnpm exec tsc --noEmit
           pnpm test
           pnpm build
@@ -84,7 +84,7 @@ jobs:
           fi
           sha256sum argus.zip > argus.zip.sha256
 
-      - uses: actions/upload-artifact@v7.0.2
+      - uses: actions/upload-artifact@v7.1.1-rc
         with:
           name: argus
           retention-days: 14
