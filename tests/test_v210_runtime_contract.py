@@ -38,7 +38,7 @@ class TestV210RuntimeContract(unittest.TestCase):
             self.assertIn(f"node-version: '{pin}'", source)
             self.assertIn("Version 7.1.1-rc", source)
 
-    def test_ecmascript_2026_strict_contract(self):
+    def test_ecmascript_2025_strict_contract(self):
         tsconfig = (ROOT / "tsconfig.json").read_text()
         self.assertIn('"target": "ES2026"', tsconfig)
         import json

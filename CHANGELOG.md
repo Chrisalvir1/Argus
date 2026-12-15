@@ -1,3 +1,10 @@
+## [3.9.1] - 2026-12-14
+
+- Actualiza Node.js LTS, pnpm, React Grid Layout, Vite, tipos de React y herramientas CI.
+- Conserva TypeScript 7.1.1-rc y ES2026 por compatibilidad del compilador.
+- Retira dependencias frontend directas sin uso y deduplica react-resizable.
+- [Notas de versión](docs/RELEASE_NOTES_3.9.1.md) · [Auditoría](docs/DEPENDENCIES_2026-12-14.md)
+
 ## [3.9.0] - 2026-12-12
 
 - **API REST v1, WebSocket en vivo y Access Tokens en Home Assistant**:
