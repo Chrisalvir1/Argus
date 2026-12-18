@@ -11,7 +11,7 @@ from aiohttp import WSMsgType, web
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import Event, HomeAssistant, callback
 
-from .access_tokens import ALL_SCOPES, async_get_token_manager
+from .access_tokens import ALL_SCOPES, InvalidTokenScopes, async_get_token_manager
 from .const import DOMAIN, VERSION
 from .storage import async_load_ui_data
 
@@ -109,13 +109,10 @@ class _ArgusHealthView(HomeAssistantView):
     requires_auth = False
 
     async def get(self, request: web.Request) -> web.Response:
-        hass: HomeAssistant = request.app["hass"]
-        panels = _alarm_entities(hass)
         return self.json({
             "status": "ok",
             "argus_version": VERSION,
             "runtime": "home_assistant",
-            "panels": [{"entity_id": s.entity_id, "state": s.state} for s in panels],
         })
 
 
@@ -126,11 +123,23 @@ class _ArgusStatusView(HomeAssistantView):
 
     async def get(self, request: web.Request) -> web.Response:
         hass: HomeAssistant = request.app["hass"]
-        if await _authorize(request, hass, "control") is None:
+        token = await _authorize(request, hass)
+        scopes = token["scopes"] if token else ()
+        can_control = "control" in scopes
+        if not can_control and "status:read" not in scopes:
             return self.json_message("Unauthorized", status_code=401)
-        ui_data = await async_load_ui_data(hass)
+
         panels = _alarm_entities(hass)
         primary = panels[0] if panels else None
+        if not can_control:
+            # Read-only tokens don't disclose configuration, zones or panel attributes.
+            return self.json({
+                "argus_version": VERSION,
+                "alarm_state": primary.state if primary else "unknown",
+                "panels": [{"entity_id": s.entity_id, "state": s.state} for s in panels],
+            })
+
+        ui_data = await async_load_ui_data(hass)
         return self.json({
             "argus_version": VERSION,
             "alarm_state": primary.state if primary else "unknown",
@@ -250,14 +259,24 @@ class _ArgusTokensGenerateView(HomeAssistantView):
             return self.json_message("Unauthorized", status_code=401)
         try:
             body = await request.json()
-        except Exception:
+        except ValueError:
+            # aiohttp caches the bytes read by json(); accept only a truly empty body.
+            if await request.read():
+                return self.json_message("Token request contains invalid JSON", status_code=400)
             body = {}
+        if not isinstance(body, dict):
+            return self.json_message("Token request must be an object", status_code=400)
+        if "scopes" in body and body["scopes"] is None:
+            return self.json_message("Scopes must be a non-empty list of known scopes", status_code=400)
         manager = await async_get_token_manager(hass, auto_bootstrap=False)
-        created = await manager.async_generate_token(
-            name=str(body.get("name") or "Panel Externo"),
-            scopes=body.get("scopes"),
-            expires_in_days=body.get("expires_in_days"),
-        )
+        try:
+            created = await manager.async_generate_token(
+                name=str(body.get("name") or "Panel Externo"),
+                scopes=body.get("scopes"),
+                expires_in_days=body.get("expires_in_days"),
+            )
+        except InvalidTokenScopes as err:
+            return self.json_message(str(err), status_code=400)
         return self.json(created, status_code=201)
 
 

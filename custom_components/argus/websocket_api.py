@@ -2188,7 +2188,7 @@ async def ws_argus_get_access_tokens(hass, connection, msg) -> None:
 })
 @websocket_api.async_response
 async def ws_argus_generate_access_token(hass, connection, msg) -> None:
-    from .access_tokens import async_get_token_manager
+    from .access_tokens import InvalidTokenScopes, async_get_token_manager
 
     entry_id = _resolve_entry_id(hass, msg.get("entry_id"))
     try:
@@ -2197,11 +2197,15 @@ async def ws_argus_generate_access_token(hass, connection, msg) -> None:
         connection.send_error(msg["id"], err.code, err.message)
         return
     manager = await async_get_token_manager(hass, auto_bootstrap=False)
-    created = await manager.async_generate_token(
-        name=str(msg.get("name") or "Panel Externo"),
-        scopes=msg.get("scopes"),
-        expires_in_days=msg.get("expires_in_days"),
-    )
+    try:
+        created = await manager.async_generate_token(
+            name=str(msg.get("name") or "Panel Externo"),
+            scopes=msg.get("scopes"),
+            expires_in_days=msg.get("expires_in_days"),
+        )
+    except InvalidTokenScopes as err:
+        connection.send_error(msg["id"], "invalid_scopes", str(err))
+        return
     await async_append_audit_log(
         hass,
         "access_token_generated",
