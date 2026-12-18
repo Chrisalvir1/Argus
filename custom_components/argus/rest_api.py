@@ -259,7 +259,10 @@ class _ArgusTokensGenerateView(HomeAssistantView):
             return self.json_message("Unauthorized", status_code=401)
         try:
             body = await request.json()
-        except Exception:
+        except ValueError:
+            # aiohttp caches the bytes read by json(); accept only a truly empty body.
+            if await request.read():
+                return self.json_message("Token request contains invalid JSON", status_code=400)
             body = {}
         if not isinstance(body, dict):
             return self.json_message("Token request must be an object", status_code=400)
