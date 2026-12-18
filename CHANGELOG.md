@@ -1,3 +1,10 @@
+## [3.9.4] - 2026-12-18
+
+- El chequeo público de salud devuelve solo disponibilidad, versión y runtime; ya no incluye identificadores ni estados del panel.
+- El permiso `status:read` permite consultar el estado sin armar, desarmar, activar SOS ni administrar tokens. Los tokens existentes con `control` mantienen su respuesta y sus permisos.
+- La emisión de tokens rechaza listas de permisos vacías o inválidas y solicitudes JSON malformadas. Omitir los permisos conserva el comportamiento anterior.
+- [Notas de versión](docs/RELEASE_NOTES_3.9.4.md)
+
 ## [3.9.3] - 2026-12-18
 
 - Publica con un número de versión nuevo la migración del editor y la actualización de dependencias ya incorporadas.
