@@ -2,8 +2,7 @@
 from __future__ import annotations
 
 import ast
-import asyncio
-import logging
+import json
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
@@ -49,6 +48,18 @@ class AccessTokenAndLogBufferTests(unittest.IsolatedAsyncioTestCase):
         ha_core.HomeAssistant = object
         ha_core.Event = object
         ha_core.callback = lambda fn: fn
+        ha_http = types.ModuleType("homeassistant.components.http")
+
+        class FakeView:
+            @staticmethod
+            def json(payload, *, status_code=200):
+                return SimpleNamespace(text=json.dumps(payload), status=status_code)
+
+            @classmethod
+            def json_message(cls, message, *, status_code=200):
+                return cls.json({"message": message}, status_code=status_code)
+
+        ha_http.HomeAssistantView = FakeView
         ha_helpers = types.ModuleType("homeassistant.helpers")
         ha_helpers.__path__ = []
         ha_storage = types.ModuleType("homeassistant.helpers.storage")
@@ -72,6 +83,7 @@ class AccessTokenAndLogBufferTests(unittest.IsolatedAsyncioTestCase):
             "homeassistant": ha_mod,
             "homeassistant.const": ha_const,
             "homeassistant.core": ha_core,
+            "homeassistant.components.http": ha_http,
             "homeassistant.helpers": ha_helpers,
             "homeassistant.helpers.storage": ha_storage,
         }):
@@ -102,6 +114,94 @@ class AccessTokenAndLogBufferTests(unittest.IsolatedAsyncioTestCase):
             # Revoke
             self.assertTrue(await mgr.async_revoke(created["id"]))
             self.assertIsNone(await mgr.async_verify(created["token"]))
+
+            storage = types.ModuleType("argus_pkg.storage")
+            storage.async_load_ui_data = AsyncMock(return_value={
+                "modes": {"away": "configured"},
+                "zones_enabled": True,
+                "zones": [{"entity_id": "binary_sensor.test_zone"}],
+            })
+            sys.modules["argus_pkg.storage"] = storage
+            rest_spec = importlib.util.spec_from_file_location(
+                "argus_pkg.rest_api", ROOT / "custom_components/argus/rest_api.py"
+            )
+            rest = importlib.util.module_from_spec(rest_spec)
+            rest_spec.loader.exec_module(rest)
+            await self._check_rest_contract(hass, mgr, tok_mod, rest, storage)
+
+    async def _check_rest_contract(self, hass, mgr, tok_mod, rest, storage):
+        panel = SimpleNamespace(
+            entity_id="alarm_control_panel.argus_test",
+            state="disarmed",
+            attributes={"argus_managed": True},
+        )
+        hass.states = SimpleNamespace(
+            async_all=unittest.mock.Mock(return_value=[panel]),
+            get=unittest.mock.Mock(return_value=panel),
+        )
+        hass.services = SimpleNamespace(async_call=AsyncMock())
+
+        def request(raw_token=None, **body):
+            headers = {"Authorization": f"Bearer {raw_token}"} if raw_token else {}
+            return SimpleNamespace(app={"hass": hass}, headers=headers, query={}, json=AsyncMock(return_value=body))
+
+        health = await rest._ArgusHealthView().get(request())
+        self.assertEqual(health.status, 200)
+        self.assertEqual(json.loads(health.text), {
+            "status": "ok", "argus_version": rest.VERSION, "runtime": "home_assistant",
+        })
+        hass.states.async_all.assert_not_called()
+
+        generate = rest._ArgusTokensGenerateView()
+        admin = mgr.bootstrap_plaintext_token
+        token_count = len(mgr.list_tokens())
+        for scopes in ([], ["unrecognized-scope"], ["status:read", "unrecognized-scope"], "status:read"):
+            with self.subTest(scopes=scopes):
+                with self.assertRaises(tok_mod.InvalidTokenScopes):
+                    await mgr.async_generate_token(scopes=scopes)
+                invalid = await generate.post(request(admin, scopes=scopes))
+                self.assertEqual(invalid.status, 400)
+        self.assertEqual((await generate.post(request(admin, scopes=None))).status, 400)
+        self.assertEqual(len(mgr.list_tokens()), token_count)
+        default = await mgr.async_generate_token()
+        self.assertEqual(default["scopes"], list(tok_mod.ALL_SCOPES))
+
+        issuance = await generate.post(request(admin, scopes=["status:read"]))
+        self.assertEqual(issuance.status, 201)
+        reader = json.loads(issuance.text)
+        self.assertEqual(reader["scopes"], ["status:read"])
+
+        status = rest._ArgusStatusView()
+        self.assertEqual((await status.get(request())).status, 401)
+        logs = await mgr.async_generate_token(scopes=["logs:read"])
+        self.assertEqual((await status.get(request(logs["token"]))).status, 401)
+        limited = await status.get(request(reader["token"]))
+        self.assertEqual(limited.status, 200)
+        self.assertEqual(json.loads(limited.text), {
+            "argus_version": rest.VERSION,
+            "alarm_state": "disarmed",
+            "panels": [{"entity_id": panel.entity_id, "state": "disarmed"}],
+        })
+        storage.async_load_ui_data.assert_not_awaited()
+
+        for action in ("arm", "disarm", "sos"):
+            rejected = await rest._ArgusAlarmActionView().post(request(reader["token"]), action)
+            self.assertEqual(rejected.status, 401)
+        hass.services.async_call.assert_not_awaited()
+        self.assertEqual((await generate.post(request(reader["token"]))).status, 401)
+
+        legacy = await mgr.async_generate_token(scopes=["control"])
+        legacy_status = json.loads((await status.get(request(legacy["token"]))).text)
+        self.assertEqual(legacy_status["panels"][0]["attributes"], panel.attributes)
+        self.assertTrue(legacy_status["zones_enabled"])
+        armed = await rest._ArgusAlarmActionView().post(request(legacy["token"], mode="away"), "arm")
+        self.assertEqual(armed.status, 200)
+        hass.services.async_call.assert_awaited_once_with(
+            "alarm_control_panel", "alarm_arm_away", {"entity_id": panel.entity_id}, blocking=True
+        )
+
+        self.assertTrue(await mgr.async_revoke(reader["id"]))
+        self.assertEqual((await status.get(request(reader["token"]))).status, 401)
 
 
 if __name__ == "__main__":

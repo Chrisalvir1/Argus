@@ -20,12 +20,17 @@ _LOGGER = logging.getLogger(__name__)
 TOKEN_PREFIX = "argus_tok_"
 ALL_SCOPES = (
     "control",
+    "status:read",
     "logs:read",
     "sensors:write",
     "config:write",
     "tokens:manage",
 )
 _MANAGER_KEY = "access_token_manager"
+
+
+class InvalidTokenScopes(ValueError):
+    """The requested token scope list is empty or contains unknown scopes."""
 
 
 def _now_iso() -> str:
@@ -97,9 +102,17 @@ class AccessTokenManager:
         auto_generated: bool,
     ) -> dict[str, Any]:
         clean_name = (name or "Panel Externo").strip()[:80] or "Panel Externo"
-        clean_scopes = [s for s in (scopes or list(ALL_SCOPES)) if s in ALL_SCOPES]
-        if not clean_scopes:
+        if scopes is None:
+            # Keep the legacy default for clients that omit the scope list.
             clean_scopes = list(ALL_SCOPES)
+        elif (
+            not isinstance(scopes, list)
+            or not scopes
+            or any(not isinstance(scope, str) or scope not in ALL_SCOPES for scope in scopes)
+        ):
+            raise InvalidTokenScopes("Scopes must be a non-empty list of known scopes")
+        else:
+            clean_scopes = scopes
 
         plaintext = f"{TOKEN_PREFIX}{secrets.token_urlsafe(32)}"
         token_id = f"tok_{uuid.uuid4().hex[:12]}"

@@ -13,7 +13,8 @@ Este documento define la capa de **API REST v1**, **WebSocket en tiempo real** y
   - Copiar el token Bearer y revocar tokens activos (`argus/revoke_access_token`).
 
 ### Scopes
-- `control`: leer estado, armar, desarmar y activar SOS.
+- `control`: leer estado completo, armar, desarmar y activar SOS.
+- `status:read`: leer únicamente el estado y los identificadores de los paneles. No da acceso a modos, zonas, atributos de panel, registros, eventos en vivo ni acciones.
 - `logs:read`: leer logs de integración (`/api/argus/v1/logs`), historial de auditoría (`/api/argus/v1/audit`) y canal `logs` del WebSocket.
 - `sensors:write`, `config:write`, `tokens:manage`: administración y escritura granular.
 
@@ -25,8 +26,8 @@ Autenticación mediante `Authorization: Bearer argus_tok_...` o `X-Argus-Token: 
 
 | Método | Ruta en HA | Scope | Descripción |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/argus/v1/health` | Público | Estado básico y paneles Argus |
-| `GET` | `/api/argus/v1/status` | `control` | Estado actual, modos y zonas |
+| `GET` | `/api/argus/v1/health` | Público | Disponibilidad, versión y runtime; no devuelve datos de paneles |
+| `GET` | `/api/argus/v1/status` | `status:read` o `control` | Estado mínimo con `status:read`; respuesta completa existente con `control` |
 | `POST` | `/api/argus/v1/alarm/arm` | `control` | Armar (`home`, `away`, `night`) |
 | `POST` | `/api/argus/v1/alarm/disarm` | `control` | Desarmar (con PIN opcional) |
 | `POST` | `/api/argus/v1/alarm/sos` | `control` | Activar alarma / SOS |
@@ -36,6 +37,7 @@ Autenticación mediante `Authorization: Bearer argus_tok_...` o `X-Argus-Token: 
 | `POST` | `/api/argus/v1/settings/tokens/generate` | `tokens:manage` | Generar nuevo Access Token |
 | `DELETE` | `/api/argus/v1/settings/tokens/{token_id}` | `tokens:manage` | Revocar Access Token |
 | `WS` | `/api/argus/v1/ws?token=...&channels=events,logs` | `control` / `logs:read` | Stream en vivo de cambios de estado y logs |
+Para un widget o monitor, emite un token con `{"scopes":["status:read"]}` en el endpoint autorizado de generación de tokens o en `argus/generate_access_token`. Envíalo como Bearer por HTTPS y guárdalo como secreto. No uses un token de control. Los tokens existentes con `control` siguen funcionando sin regenerarlos. Si especificas `scopes`, la lista debe ser no vacía y contener únicamente permisos conocidos; si la omites se conserva el comportamiento legado. Si un monitor leía el estado desde `/health`, migra la lectura de panel a `/status` con la credencial de solo lectura.
 
 ---
 
