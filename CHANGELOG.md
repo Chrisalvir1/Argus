@@ -1,3 +1,9 @@
+## [3.9.3] - 2026-12-18
+
+- Publica con un número de versión nuevo la migración del editor y la actualización de dependencias ya incorporadas.
+- Actualiza el README, manifest, frontend y notas para distinguir esta compilación.
+- [Notas de versión](docs/RELEASE_NOTES_3.9.3.md) · [Auditoría y verificación](docs/DEPENDENCIES_2026-12-18.md)
+
 ## [3.9.2] - 2026-12-18
 
 - Migra el editor a React Grid Layout 3.1.0 y react-resizable 5.0.0.
