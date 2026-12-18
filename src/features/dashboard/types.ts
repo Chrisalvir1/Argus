@@ -1,5 +1,5 @@
 import type React from 'react';
-import type { LayoutItem, ResponsiveLayouts } from 'react-grid-layout/legacy';
+import type { LayoutItem, ResponsiveLayouts } from 'react-grid-layout/core';
 
 /** Kept only to read old widget definitions; editing no longer uses size presets. */
 export type ArgusWidgetSize = 'S' | 'M' | 'L' | 'XL';

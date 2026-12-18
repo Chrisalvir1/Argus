@@ -98,7 +98,8 @@ export function useWidgetGesture(root: RefObject<HTMLElement | null>, editor: Ed
   useLayoutEffect(() => {
     const wasEditing = current.current.editing;
     current.current = editor;
-    if (gesture.current && ((wasEditing && !editor.editing) || gesture.current.bp !== editor.breakpoint)) cancel.current();
+    if (gesture.current && ((wasEditing && !editor.editing) || gesture.current.bp !== editor.breakpoint ||
+        gesture.current.layout !== editor.layout)) cancel.current();
   }, [editor]);
 
   useEffect(() => {
@@ -144,15 +145,22 @@ export function useWidgetGesture(root: RefObject<HTMLElement | null>, editor: Ed
       active.frame = window.requestAnimationFrame(frame);
     };
 
-    const begin = (target: EventTarget | null, id: number, touch: boolean, start: Point) => {
-      if (gesture.current || !(target instanceof Element)) return;
+    const begin = (event: Event, id: number, touch: boolean, start: Point) => {
+      if (gesture.current) return;
       suppress = undefined;
-      const widget = target.closest<HTMLElement>('.argus-widget[data-widget-id]');
-      const grid = widget?.closest<HTMLElement>('.argus-dashboard-grid');
+      const path = event.composedPath();
+      const widgetIndex = path.findIndex(node => node instanceof HTMLElement &&
+        node.matches('.argus-widget[data-widget-id]'));
+      if (widgetIndex < 0) return;
+      const widget = path[widgetIndex] as HTMLElement;
+      const controls = path.slice(0, widgetIndex);
+      const containsControl = (selector: string) =>
+        controls.some(node => node instanceof Element && node.matches(selector));
+      const grid = widget.closest<HTMLElement>('.argus-dashboard-grid');
       const { layout, breakpoint, editing, onEnter } = current.current;
-      const item = layout.find(value => value.i === widget?.dataset.widgetId);
-      const resizing = editing && Boolean(target.closest('.argus-widget__resize-handle'));
-      if (!widget || !grid || !item || item.static || (!resizing && target.closest(interactive))) return;
+      const item = layout.find(value => value.i === widget.dataset.widgetId);
+      const resizing = editing && containsControl('.argus-widget__resize-handle');
+      if (!grid || !item || item.static || (!resizing && containsControl(interactive))) return;
 
       const active: Gesture = {
         id, touch, widget, grid, origin: start, pointer: start, gridOrigin: gridOrigin(grid),
@@ -199,7 +207,7 @@ export function useWidgetGesture(root: RefObject<HTMLElement | null>, editor: Ed
     const touchStart = (event: TouchEvent) => {
       if (event.touches.length !== 1) { finish(false); return; }
       const touch = event.changedTouches[0];
-      if (touch) begin(event.target, touch.identifier, true, point(touch));
+      if (touch) begin(event, touch.identifier, true, point(touch));
     };
     const touchMove = (event: TouchEvent) => {
       for (const touch of event.changedTouches) move(touch.identifier, true, point(touch), event);
@@ -208,7 +216,7 @@ export function useWidgetGesture(root: RefObject<HTMLElement | null>, editor: Ed
       for (const touch of event.changedTouches) end(touch.identifier, true, event.type === 'touchend', point(touch));
     };
     const pointerDown = (event: PointerEvent) => {
-      if (event.pointerType !== 'touch' && event.button === 0) begin(event.target, event.pointerId, false, point(event));
+      if (event.pointerType !== 'touch' && event.button === 0) begin(event, event.pointerId, false, point(event));
     };
     const pointerMove = (event: PointerEvent) => move(event.pointerId, false, point(event), event);
     const pointerEnd = (event: PointerEvent) => end(event.pointerId, false, event.type === 'pointerup', point(event));

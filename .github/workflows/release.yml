@@ -29,7 +29,7 @@ jobs:
           python-version-file: '.python-version'
       - uses: actions/setup-node@v7.2.0
         with:
-          node-version: '26.15.0'
+          node-version: '26.15.1'
 
       - name: Install the supported Home Assistant runtime
         run: python -m pip install homeassistant==2026.12.2
@@ -39,7 +39,7 @@ jobs:
         run: |
           set -euo pipefail
           python -c 'import sys; assert (3, 14, 0) <= sys.version_info < (3, 16, 0), f"Need Python 3.14-3.15, got {sys.version}"; print(sys.version)'
-          test "$(node -p "process.versions.node")" = "26.15.0"
+          test "$(node -p "process.versions.node")" = "26.15.1"
           VERSION="$(python -c 'import json; print(json.load(open("custom_components/argus/manifest.json"))["version"])')"
           test "$(node -p 'require("./package.json").version')" = "$VERSION"
           if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
@@ -55,12 +55,12 @@ jobs:
             node --check "$file"
           done
 
-      - name: Build React dashboard with TypeScript 7.1.1-rc and Vite
+      - name: Build React dashboard with TypeScript 7.1.2 and Vite
         run: |
           set -euo pipefail
           npm install --global "$(node -p 'require("./package.json").packageManager')"
           pnpm install --frozen-lockfile --strict-peer-dependencies
-          test "$(pnpm exec tsc --version)" = "Version 7.1.1-rc"
+          test "$(pnpm exec tsc --version)" = "Version 7.1.2"
           pnpm exec tsc --noEmit
           pnpm test
           pnpm build

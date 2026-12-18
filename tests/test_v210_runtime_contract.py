@@ -27,16 +27,16 @@ class TestV210RuntimeContract(unittest.TestCase):
             self.assertIn("homeassistant==2026.12.2", source)
             self.assertIn("(3, 14, 0) <= sys.version_info < (3, 16, 0)", source)
 
-    def test_node_26_and_typescript_rc_are_enforced(self):
+    def test_node_26_and_typescript_are_enforced(self):
         package = (ROOT / "package.json").read_text()
-        self.assertTrue('"typescript":"7.1.1-rc"' in package or '"typescript": "7.1.1-rc"' in package)
+        self.assertTrue('"typescript":"7.1.2"' in package or '"typescript": "7.1.2"' in package)
         for workflow in ("validate.yml", "release.yml"):
             source = (ROOT / ".github" / "workflows" / workflow).read_text()
             pin = (ROOT / ".node-version").read_text().strip()
             self.assertEqual(pin, (ROOT / ".nvmrc").read_text().strip())
             self.assertTrue(pin.startswith("26."))
             self.assertIn(f"node-version: '{pin}'", source)
-            self.assertIn("Version 7.1.1-rc", source)
+            self.assertIn("Version 7.1.2", source)
 
     def test_ecmascript_2025_strict_contract(self):
         tsconfig = (ROOT / "tsconfig.json").read_text()

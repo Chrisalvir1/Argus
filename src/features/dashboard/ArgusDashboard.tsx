@@ -1,11 +1,10 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useWidgetGesture } from './useWidgetGesture';
 import { ErrorBoundary } from './ErrorBoundary';
-import { Responsive, WidthProvider } from 'react-grid-layout/legacy';
+import { GridLayout, noCompactor, useContainerWidth } from 'react-grid-layout';
 import type { ArgusBreakpoint, ArgusWidgetDefinition, DashboardLayoutStorage, Layout, Layouts } from './types';
 import { BREAKPOINTS, COLS, GRID_MARGIN, GRID_MAX_ROWS, GRID_PADDING, GRID_ROW_HEIGHT, defaultLayouts, mergeLayouts, placeWidget, replaceBreakpointLayout, widgetSizeOptions } from './layout';
 
-const ResponsiveGridLayout = WidthProvider(Responsive);
 type EditorSetter = (value: boolean) => void;
 
 const PORTRAIT_PANEL_SURFACE = [
@@ -153,7 +152,7 @@ export function ArgusDashboard({
   const [gridKey, setGridKey] = useState(0);
 
   const lastValid = useRef<Layouts>(defaultLayouts);
-  const containerRef = useRef<HTMLElement>(null);
+  const { width, mounted, containerRef } = useContainerWidth({ measureBeforeMount: true });
 
   const getT = (k: string, f: string) => {
     if (widgets[0]?.t) {
@@ -274,7 +273,6 @@ export function ArgusDashboard({
       ? getT('widget_size_saved', 'Tamaño guardado')
       : getT('position_saved', 'Posición guardada')),
   });
-  const displayedLayouts = preview ? { ...layouts, [bp]: preview.layout } : layouts;
 
   const setSize = (id: string, size: { w: number; h: number }) => {
     const item = currentLayout.find(value => value.i === id);
@@ -311,18 +309,18 @@ export function ArgusDashboard({
     save(clean, getT('reset_dashboard_done', 'Diseño predeterminado restaurado'));
   };
 
-  if (!hydrated) {
+  if (!hydrated || !mounted) {
     return (
-      <section className="argus-dashboard" ref={containerRef}>
+      <div className="argus-dashboard" ref={containerRef}>
         <div className="argus-dashboard__feedback" aria-live="polite">
           {getT('loading_dashboard', 'Cargando tablero…')}
         </div>
-      </section>
+      </div>
     );
   }
 
   return (
-    <section className={`argus-dashboard ${editing ? 'argus-dashboard--editing' : ''}`} ref={containerRef}>
+    <div className={`argus-dashboard ${editing ? 'argus-dashboard--editing' : ''}`} ref={containerRef}>
       {widgets.some(w => visibility[w.id] === false) && (
         <button
           type="button"
@@ -336,22 +334,21 @@ export function ArgusDashboard({
         {editing ? message : (message || getT('hold_widget_to_edit', (typeof window !== 'undefined' && (window as any)._argusLang === 'en') ? 'Hold a widget to move or resize it' : 'Mantén presionado un widget para moverlo o cambiar su tamaño'))}
       </div>
       <ErrorBoundary>
-        <ResponsiveGridLayout
+        <GridLayout
           key={gridKey}
           className="argus-dashboard-grid"
-          layouts={displayedLayouts}
-          breakpoint={layoutProfile}
-          breakpoints={BREAKPOINTS}
-          cols={COLS}
-          rowHeight={GRID_ROW_HEIGHT}
-          margin={[GRID_MARGIN, GRID_MARGIN]}
-          containerPadding={[GRID_PADDING, GRID_PADDING]}
-          maxRows={GRID_MAX_ROWS}
-          compactType={null}
-          preventCollision
-          isDraggable={false}
-          isResizable={false}
-          useCSSTransforms={true}
+          width={width}
+          layout={preview?.layout ?? currentLayout}
+          gridConfig={{
+            cols: COLS[bp],
+            rowHeight: GRID_ROW_HEIGHT,
+            margin: [GRID_MARGIN, GRID_MARGIN],
+            containerPadding: [GRID_PADDING, GRID_PADDING],
+            maxRows: GRID_MAX_ROWS,
+          }}
+          compactor={noCompactor}
+          dragConfig={{ enabled: false }}
+          resizeConfig={{ enabled: false }}
         >
           {widgets.filter(w => visibility[w.id] !== false && (nodes.has(w.id) || !!w.content)).map(w => {
             const active = preview?.id === w.id ? preview : undefined;
@@ -380,7 +377,7 @@ export function ArgusDashboard({
               </div>
             );
           })}
-        </ResponsiveGridLayout>
+        </GridLayout>
       </ErrorBoundary>
       {editing && (
         <nav className="argus-dashboard__toolbar" aria-label={getT('edit_dashboard', 'Edición del tablero')}>
@@ -403,7 +400,7 @@ export function ArgusDashboard({
           </div>
         </nav>
       )}
-    </section>
+    </div>
   );
 }
 

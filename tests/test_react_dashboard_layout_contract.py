@@ -18,11 +18,11 @@ class TestReactDashboardLayoutContract(unittest.TestCase):
         cls.bootstrap=(WWW/'argus-bootstrap.js').read_text(encoding='utf-8')
         cls.package=json.loads((ROOT/'package.json').read_text(encoding='utf-8'))
     def test_real_react_grid_layout_dependencies(self):
-        self.assertEqual(self.package['dependencies']['react-grid-layout'],'^2.4.0')
+        self.assertEqual(self.package['dependencies']['react-grid-layout'],'^3.1.0')
         self.assertIn('react-resizable',self.package['dependencies'])
     def test_grid_renders_gesture_previews_without_builtin_reordering(self):
-        for token in ['layouts={displayedLayouts}', 'compactType={null}', 'preventCollision',
-                      'isDraggable={false}', 'isResizable={false}', 'useWidgetGesture(containerRef',
+        for token in ['layout={preview?.layout ?? currentLayout}', 'compactor={noCompactor}',
+                      'dragConfig={{ enabled: false }}', 'resizeConfig={{ enabled: false }}', 'useWidgetGesture(containerRef',
                       'argus-widget__resize-handle', 'hold_widget_to_edit']:
             self.assertIn(token, self.dashboard)
         self.assertIn('placeWidget(layout, requested, cols, resizing)', self.gesture)
@@ -53,7 +53,8 @@ class TestReactDashboardLayoutContract(unittest.TestCase):
         self.assertIn('replaceBreakpointLayout(lastValid.current, bp, layout)', self.dashboard)
         self.assertIn('const bp = layoutProfile', self.dashboard)
         self.assertIn('gesture.current.bp !== editor.breakpoint', self.gesture)
-        self.assertIn('breakpoint={layoutProfile}',self.dashboard)
+        self.assertIn('cols: COLS[bp]',self.dashboard)
+        self.assertIn('useContainerWidth({ measureBeforeMount: true })',self.dashboard)
         self.assertIn('window.innerWidth < BREAKPOINTS.sm',self.dashboard)
         self.assertIn('export function replaceBreakpointLayout',self.layout)
     def test_hidden_widgets_have_a_restore_entry_outside_edit_mode(self):

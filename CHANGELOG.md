@@ -1,3 +1,12 @@
+## [3.9.2] - 2026-12-18
+
+- Migra el editor a React Grid Layout 3.1.0 y react-resizable 5.0.0.
+- Conserva arrastre con pulsación prolongada, redimensionado elástico desde la esquina y tamaños por widget.
+- Calcula las vistas previas desde el diseño original del gesto y devuelve a su lugar a los widgets vecinos al pasar sobre ellos.
+- Preserva los diseños guardados de escritorio, tableta y móvil y limita cada escritura al perfil activo.
+- Actualiza TypeScript estable a 7.1.2, Node.js a 26.15.1, pnpm a 12.30.1, Vite a 8.4.4 y herramientas CI.
+- [Notas de versión](docs/RELEASE_NOTES_3.9.2.md) · [Auditoría y verificación](docs/DEPENDENCIES_2026-12-18.md)
+
 ## [3.9.1] - 2026-12-14
 
 - Actualiza Node.js LTS, pnpm, React Grid Layout, Vite, tipos de React y herramientas CI.

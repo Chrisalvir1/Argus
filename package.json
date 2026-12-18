@@ -12,8 +12,8 @@
   "dependencies": {
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-grid-layout": "^2.4.0",
-    "react-resizable": "3.2.0",
+    "react-grid-layout": "^3.1.0",
+    "react-resizable": "5.0.0",
     "three": "^0.187.0"
   },
   "devDependencies": {
@@ -21,13 +21,13 @@
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "typescript": "7.1.1-rc",
-    "vite": "8.4.3",
+    "typescript": "7.1.2",
+    "vite": "8.4.4",
     "vitest": "5.1.2"
   },
-  "version": "3.9.1",
+  "version": "3.9.2",
   "allowScripts": {
     "esbuild": true
   },
-  "packageManager": "pnpm@12.29.0"
+  "packageManager": "pnpm@12.30.1"
 }
