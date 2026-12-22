@@ -1996,6 +1996,8 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
         else:
             self._arm_lock_until = 0.0
 
+        skip_voice = skip_voice or bool(getattr(self, "_argus_skip_armed_voice", False))
+        self._argus_skip_armed_voice = False
         self.hass.async_create_task(self._async_finish_arm(target, revision, actor_context, getattr(self, "_arm_output_origin", "service"), getattr(self, "_arm_output_actor_record", None), skip_voice=skip_voice))
 
     async def _async_finish_arm(self, target: AlarmControlPanelState, revision=None, actor_context=None, origin="service", actor_record=None, *, skip_voice: bool = False) -> None:

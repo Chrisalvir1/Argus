@@ -41,9 +41,14 @@ def _display_title(hass, entity_id, current):
         dr.async_get(hass).async_get(entry.device_id)
         if entry and entry.device_id else None
     )
-    title = (device.name_by_user or device.name) if device else None
-    if not title and entry:
-        title = entry.name
+    # Prefer the entity-specific name (registry entry or state friendly_name)
+    # so multi-entity Matter/Zigbee devices do not collapse every feature
+    # (contact, battery, diagnostic) under the exact same device name.
+    title = (entry.name if entry and entry.name else None) or (
+        current if current and current != entity_id else None
+    )
+    if not title and device:
+        title = device.name_by_user or device.name
     title = str(title or current or entity_id).strip()
     words = title.split()
     if len(words) > 1 and words[0].casefold() == words[1].casefold():

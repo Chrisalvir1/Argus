@@ -171,6 +171,7 @@ def _serialize_available_entities(hass: HomeAssistant) -> list[dict]:
             "name": state.attributes.get("friendly_name") or state.entity_id,
             "domain": domain,
             "device_class": state.attributes.get("device_class"),
+            "entity_category": str(entry.entity_category) if entry and entry.entity_category else None,
             "state": state.state,
             "area": area_name,
             "icon": state.attributes.get("icon"),
@@ -970,10 +971,26 @@ async def ws_argus_save_zones(hass, connection, msg) -> None:
     try:
         profile, _ = await _require_argus_admin(hass, connection, entry_id)
         from .zones import zone_activation_updates, sanitize_zones
-        entity_ids = {item["entity_id"] for item in _serialize_available_entities(hass)}
-        device_ids = {device.id for device in dr.async_get(hass).devices}
-        zones = sanitize_zones(msg["zones"], entity_ids, device_ids)
         current = await async_load_ui_data(hass, entry_id)
+        existing_entities = {
+            eid
+            for z in (current.get("zones", []) + current.get("zones_saved", []))
+            if isinstance(z, dict)
+            for eid in z.get("entity_ids", [])
+            if isinstance(eid, str)
+        }
+        entity_ids = {item["entity_id"] for item in _serialize_available_entities(hass)} | existing_entities
+        device_ids = {device.id for device in dr.async_get(hass).devices}
+        cleaned_input = []
+        for raw_zone in msg["zones"]:
+            if isinstance(raw_zone, dict):
+                z_copy = dict(raw_zone)
+                if isinstance(z_copy.get("device_ids"), list):
+                    z_copy["device_ids"] = [d for d in z_copy["device_ids"] if d in device_ids]
+                cleaned_input.append(z_copy)
+            else:
+                cleaned_input.append(raw_zone)
+        zones = sanitize_zones(cleaned_input, entity_ids, device_ids)
         enabled = msg.get("zones_enabled", current.get("zones_enabled", False))
         if enabled != current.get("zones_enabled", False):
             # Reject policy changes unless every Argus panel is confirmed disarmed.

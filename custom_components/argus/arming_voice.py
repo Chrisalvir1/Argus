@@ -44,9 +44,24 @@ def _options(hass, entry):
 _TTS_KEEP_UPPER = frozenset({"TV", "AC", "CO", "CO2", "LED", "UPS", "SOS", "HA", "PIN", "USB", "IP", "NVR", "DVR"})
 
 
-def _normalize_spoken_name(raw_name: str) -> str:
-    """Prevent TTS engines from spelling out ALL-CAPS device/sensor names letter-by-letter."""
-    cleaned = str(raw_name or "").replace("_", " ").strip()
+def _normalize_spoken_name(raw_name: str, entity_id: str | None = None) -> str:
+    """Prevent TTS engines from spelling out ALL-CAPS names or speaking entity IDs."""
+    import re
+
+    text = str(raw_name or "").strip()
+    if entity_id and text != entity_id:
+        text = text.replace(entity_id, " ").strip()
+    stripped_ids = re.sub(
+        r"\b(?:binary_sensor|sensor|lock|cover|input_boolean|alarm_control_panel|switch|light)\.[a-z0-9_]+\b",
+        " ",
+        text,
+        flags=re.IGNORECASE,
+    ).strip()
+    if stripped_ids:
+        text = stripped_ids
+    elif "." in text and " " not in text:
+        text = text.split(".", 1)[1]
+    cleaned = text.replace("_", " ").strip()
     words = cleaned.split()
     if len(words) > 1 and words[0].casefold() == words[1].casefold():
         words = words[1:]
@@ -64,10 +79,13 @@ def _sensor_identity(hass, entity_id):
     state = hass.states.get(entity_id)
     entry = er.async_get(hass).async_get(entity_id)
     device = dr.async_get(hass).async_get(entry.device_id) if entry and entry.device_id else None
-    name = (device.name_by_user or device.name) if device else None
-    if not name and entry: name = entry.name
-    if not name and state: name = state.attributes.get("friendly_name")
-    name = _normalize_spoken_name(str(name or entity_id))
+    friendly = state.attributes.get("friendly_name") if state else None
+    name = (entry.name if entry and entry.name else None) or (
+        friendly if friendly and friendly != entity_id else None
+    )
+    if not name and device:
+        name = device.name_by_user or device.name
+    name = _normalize_spoken_name(str(name or entity_id), entity_id=entity_id)
     return {
         "entity_id": entity_id, "name": name, "state": state.state if state else "unavailable",
         "unique_id": entry.unique_id if entry else None, "device_id": entry.device_id if entry else None,

@@ -1,7 +1,7 @@
 // @ts-nocheck
 import { showSettingsPrompt } from '../features/profile/settings-prompt';
 import { clockFormat, clockTime } from '../features/profile/clock';
-import { isAlarmOutput, isModeSensor } from '../features/dashboard/entity-compatibility';
+import { isAlarmOutput, isModeSensor, isSecurityModeEntity } from '../features/dashboard/entity-compatibility';
 import panelStyles from './panel.css?url&no-inline';
 
 let profileDialogModule: typeof import('../features/profile/dialog') | undefined;
@@ -4206,6 +4206,8 @@ class ArgusPanel extends HTMLElement {
       if (result.modes) this._ui.modes = result.modes;
       this._zoneDraft = structuredClone(this._zoneList.find((item: any) => item.id === zone.id));
       this._renderZones(this.shadowRoot.getElementById('argus-zone-editor'));
+      this._renderModeZoneSummary(this.shadowRoot.getElementById('mode-zone-summary'));
+      this._setZoneError(this._getCurrentLangCode() === 'en' ? `Zone ${zone.number} saved.` : `Zona ${zone.number} guardada.`);
       this._renderEntries(); this.dispatchEvent(new CustomEvent('argus-state-update'));
       return true;
     } catch (err) {
@@ -4296,11 +4298,16 @@ class ArgusPanel extends HTMLElement {
     const legacySensors = [...new Set(modeConfigs.flatMap((config: any) => Array.isArray(config?.sensors) ? config.sensors : []))];
     const modeEntries = Object.entries(this._ui?.modes?.__by_entity__?.[activeEntityId] || this._ui?.modes || {}).filter(([key]) => ['disarmed', 'home', 'away', 'night'].includes(key));
     const sensorIds = [...new Set([...legacySensors, ...(draft?.entity_ids || []), ...(this._zoneEntities || []).map((entity: any) => entity.entity_id)])];
-    const zoneEntities = sensorIds.filter(id => isModeSensor(id) || draft?.entity_ids?.includes(id)).map(id => (this._zoneEntities || []).find((entity: any) => entity.entity_id === id) || {
+    const zoneEntities = sensorIds.map(id => (this._zoneEntities || []).find((entity: any) => entity.entity_id === id) || {
       entity_id: id, name: this._hass?.states?.[id]?.attributes?.friendly_name || id,
+      domain: id.split('.')[0],
       state: this._hass?.states?.[id]?.state || 'unavailable',
       device_class: this._hass?.states?.[id]?.attributes?.device_class,
-    });
+    }).filter((entity: any) => (
+      draft?.entity_ids?.includes(entity.entity_id)
+      || legacySensors.includes(entity.entity_id)
+      || isSecurityModeEntity(entity)
+    ));
     const unassigned = legacySensors.filter((id: string) => !zones.some((zone: any) => zone.entity_ids?.includes(id)));
     const modeNamesMap: Record<string, string> = isEn
       ? { disarmed: 'Disarmed', home: 'Home', away: 'Away', night: 'Night' }
@@ -4401,6 +4408,8 @@ class ArgusPanel extends HTMLElement {
         this._zoneList = result.zones; this._ui.zones = this._zonesEnabled ? this._zoneList : [];
         if (result.modes) this._ui.modes = result.modes;
         this._zoneDraft = null; this._zoneOpenId = null; this._renderZones(container);
+        this._renderModeZoneSummary(this.shadowRoot.getElementById('mode-zone-summary'));
+        this._setZoneError(isEn ? `Zone ${draft.number} deleted.` : `Zona ${draft.number} eliminada.`);
         this._renderEntries(); this.dispatchEvent(new CustomEvent('argus-state-update'));
       } catch (err) {this._setZoneError(`No se eliminó: ${err.message || err}`);}
     });
@@ -4429,7 +4438,7 @@ class ArgusPanel extends HTMLElement {
     this._send('argus/get_zones', {entry_id: entryId}).then((result: any) => {
       this._zonesEnabled = result.zones_enabled === true;
       this._zoneList = result.zones || [];
-      this._zoneEntities = (result.available_entities || []).filter((item: any) => ['binary_sensor', 'sensor', 'lock'].includes(item.domain));
+      this._zoneEntities = (result.available_entities || []).filter((item: any) => ['binary_sensor', 'sensor', 'lock', 'cover'].includes(item.domain) && isSecurityModeEntity(item));
       this._zonesLoaded = true; this._zonesLoading = false;
       if (this._ui) { this._ui.zones = this._zonesEnabled ? this._zoneList : []; this._ui.zones_enabled = this._zonesEnabled; }
       this._renderZones(this.shadowRoot.getElementById('argus-zone-editor'));
@@ -6809,7 +6818,7 @@ class ArgusPanel extends HTMLElement {
     const items = [...new Map((this._available || []).map(x => [x.entity_id, x])).values()].filter(x => {
       if (this._selectorTarget === 'external_panel') return x.domain === 'alarm_control_panel';
       if (this._selectorTarget === 'siren' || this._selectorTarget === 'alarm_device' || this._selectorTarget === 'panic') return isAlarmOutput(x.entity_id, (this._dashboard?.entries || []).map(entry => entry.entity_id));
-      return isModeSensor(x.entity_id);
+      return isSecurityModeEntity(x);
     }).filter(x => !q || [x.entity_id, x.name, x.area].filter(Boolean).join(' ').toLowerCase().includes(q));
     items.forEach(x => { if (!this._selected.includes(x.entity_id)) this._selected.push(x.entity_id); });
     this._renderSelector(true);
@@ -6903,7 +6912,7 @@ class ArgusPanel extends HTMLElement {
       const items = [...new Map((this._available || []).map(x => [x.entity_id, x])).values()].filter(x => {
         if (this._selectorTarget === 'external_panel') return x.domain === 'alarm_control_panel';
         if (this._selectorTarget === 'siren' || this._selectorTarget === 'alarm_device' || this._selectorTarget === 'panic') return isAlarmOutput(x.entity_id, (this._dashboard?.entries || []).map(entry => entry.entity_id));
-        return isModeSensor(x.entity_id);
+        return isSecurityModeEntity(x) || this._selected.includes(x.entity_id);
       }).filter(x => !q || [x.entity_id, x.name, x.area, x.entity_id.split('.')[1]].filter(Boolean).join(' ').toLowerCase().includes(q));
 
       const groups = new Map<string, any[]>();
@@ -6911,19 +6920,37 @@ class ArgusPanel extends HTMLElement {
         const key = String(x.name || x.entity_id).trim();
         groups.set(key, [...(groups.get(key) || []), x]);
       });
+      const isEnGroup = this._getCurrentLangCode() === 'en';
+      const classLabel = (x: any) => {
+        const dc = String(x.device_class || '').toLowerCase();
+        const esMap: Record<string, string> = {
+          door: 'Puerta', window: 'Ventana', garage_door: 'Portón', opening: 'Apertura',
+          motion: 'Movimiento', occupancy: 'Ocupación', presence: 'Presencia',
+          vibration: 'Vibración', tamper: 'Sabotaje', smoke: 'Humo', gas: 'Gas',
+          carbon_monoxide: 'Monóxido', heat: 'Calor', safety: 'Seguridad', moisture: 'Humedad', lock: 'Cerradura',
+        };
+        const enMap: Record<string, string> = {
+          door: 'Door', window: 'Window', garage_door: 'Garage door', opening: 'Opening',
+          motion: 'Motion', occupancy: 'Occupancy', presence: 'Presence',
+          vibration: 'Vibration', tamper: 'Tamper', smoke: 'Smoke', gas: 'Gas',
+          carbon_monoxide: 'CO', heat: 'Heat', safety: 'Safety', moisture: 'Moisture', lock: 'Lock',
+        };
+        const mapped = (isEnGroup ? enMap : esMap)[dc];
+        if (mapped) return mapped;
+        return x.entity_id.startsWith('binary_sensor.') ? (isEnGroup ? 'Security sensor' : 'Detector de seguridad') : (x.domain || x.entity_id.split('.')[0]);
+      };
       const renderItem = (x: any) => {
         const stateObj = this._hass?.states?.[x.entity_id];
         const facts = this._deviceFacts(x.entity_id, stateObj, true);
         return `<label class="pick-row">
           <input type="checkbox" data-entity="${this._escapeHtml(x.entity_id)}" ${this._selected.includes(x.entity_id) ? 'checked' : ''}>
           <div>
-            <div class="pick-row-name">${this._escapeHtml(x.name || x.entity_id)} · ${this._escapeHtml(x.entity_id.startsWith('binary_sensor.') ? 'Detector de seguridad' : x.domain || x.entity_id.split('.')[0])}</div>
+            <div class="pick-row-name">${this._escapeHtml(x.name || x.entity_id)} · ${this._escapeHtml(classLabel(x))}</div>
             <div class="pick-row-meta">${this._escapeHtml(x.entity_id)}${x.area ? ' · '+this._escapeHtml(x.area) : ''}</div>
             <div class="device-facts">${facts.map(f => `<span class="device-fact ${f.className}">${this._escapeHtml(f.text)}</span>`).join('')}</div>
           </div>
         </label>`;
       };
-      const isEnGroup = this._getCurrentLangCode() === 'en';
       list.innerHTML = [...groups.entries()].map(([name, entries]) => entries.length === 1
         ? renderItem(entries[0])
         : `<details class="mode-section-card" style="padding:12px"><summary>${this._escapeHtml(name)} · ${entries.length} ${isEnGroup ? 'available features' : 'funciones disponibles'}</summary>${entries.map(renderItem).join('')}</details>`

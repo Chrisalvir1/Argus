@@ -34,6 +34,38 @@ def validate_rules(value, message_keys, zone_ids):
     return result
 
 
+import re
+
+_KEEP_UPPER = frozenset({'TV', 'AC', 'CO', 'CO2', 'LED', 'UPS', 'SOS', 'HA', 'PIN', 'USB', 'IP', 'NVR', 'DVR'})
+_ENTITY_TOKEN_RE = re.compile(
+    r'\b(?:binary_sensor|sensor|lock|cover|input_boolean|alarm_control_panel|switch|light)\.[a-z0-9_]+\b',
+    re.IGNORECASE,
+)
+
+
+def _spoken_entity_name(entity, entity_id: str) -> str:
+    attrs = getattr(entity, 'attributes', {}) if entity is not None else {}
+    raw = str(attrs.get('friendly_name') or entity_id).strip()
+    if raw != entity_id:
+        raw = raw.replace(entity_id, ' ').strip()
+    stripped = _ENTITY_TOKEN_RE.sub(' ', raw).strip()
+    if stripped:
+        raw = stripped
+    elif '.' in raw and ' ' not in raw:
+        raw = raw.split('.', 1)[1]
+    words = raw.replace('_', ' ').split()
+    if len(words) > 1 and words[0].casefold() == words[1].casefold():
+        words = words[1:]
+    out = []
+    for word in words:
+        alpha = ''.join(ch for ch in word if ch.isalpha())
+        if len(alpha) >= 2 and alpha.isupper() and word.upper() not in _KEEP_UPPER:
+            out.append(word[0].upper() + word[1:].lower())
+        else:
+            out.append(word)
+    return ' '.join(out) or entity_id
+
+
 def _join_list(items, spanish):
     items = [str(item) for item in items if item]
     if len(items) < 2:
@@ -133,7 +165,7 @@ def _build_sensors_only_message(phrase, filters, zones, entities, *, eligible=No
             entity = entities.get(entity_id)
             state = str(getattr(entity, 'state', 'unavailable')).lower()
             attrs = getattr(entity, 'attributes', {})
-            name = attrs.get('friendly_name') or entity_id
+            name = _spoken_entity_name(entity, entity_id)
             available = state not in {'unknown', 'unavailable', 'offline'}
             security = entity_id.startswith(('binary_sensor.', 'lock.', 'cover.'))
             battery = attrs.get('battery_level', attrs.get('battery'))
@@ -264,7 +296,7 @@ def build_rule_message(phrase, rule, zones, entities, *, mode='', eligible=None,
             if zone_id != '__mode_sensors__':
                 matched_zones.add(zone_id)
             zone_name = zone.get('area') or zone.get('number') or zone_id
-            name = attrs.get('friendly_name') or entity_id
+            name = _spoken_entity_name(entity, entity_id)
             prefix = '' if zone_id == '__mode_sensors__' else f"{'Zona' if spanish else 'Zone'} {zone_name}, "
             descriptions.append(f"{prefix}{name}: {', '.join(labels)}")
     count = len(descriptions)
