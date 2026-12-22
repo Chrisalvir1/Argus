@@ -1,3 +1,8 @@
+## [3.9.7] - 2026-12-22
+
+- Respeta `env(safe-area-inset-top)` en el top bar flotante (`is-pinned`) para que en iPhone nunca suba detrás de la Dynamic Island o la barra de estado al hacer scroll.
+- [Notas de versión](docs/RELEASE_NOTES_3.9.7.md)
+
 ## [3.9.6] - 2026-12-22
 
 - Agrega opción **Omitir sensor (Bypass)** por sensor dentro del editor de Zonas: permite marcar con un check cualquier sensor para que no dispare la alarma (permanente o por cierto tiempo en minutos u horas).
