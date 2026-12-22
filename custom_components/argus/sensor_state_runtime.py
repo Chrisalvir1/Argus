@@ -219,6 +219,8 @@ def install_sensor_state_runtime() -> None:
                 delay_elapsed=bool(request.get("delay_elapsed")),
             )
             self.async_write_ha_state()
+            if previous_open and not current_open:
+                request["announced_complete"] = True
             await announce_wait_change(
                 self, request["target"], previous_open, current_open
             )
@@ -268,9 +270,11 @@ def install_sensor_state_runtime() -> None:
                 decision.reason,
                 request.get("origin"),
             )
+            self._argus_skip_armed_voice = bool(request.get("announced_complete"))
             try:
                 await self._async_complete_arming(target)
             except Exception:  # Preserve a request only if no state was committed.
+                self._argus_skip_armed_voice = False
                 if self._alarm_state == target:
                     _LOGGER.exception(
                         "Argus armed to %s but a post-commit action failed", target

@@ -1,3 +1,11 @@
+## [3.9.5] - 2026-12-22
+
+- Filtra sensores de batería, voltaje y diagnóstico en selectores de Modos y Zonas (especialmente en dispositivos Matter multientidad) y prioriza el nombre real de cada entidad en lugar de sobrescribirlo con el nombre del dispositivo.
+- Limpia prefijos e IDs de entidad (`binary_sensor.*`, `sensor.*`) en los avisos TTS de voz y reglas de mensaje.
+- Corrige el guardado y eliminación de sensores en Zonas cuando existen entidades o dispositivos previos ya retirados en Home Assistant, y actualiza el resumen de zonas al instante.
+- Evita repetir el aviso `"Argus armado en modo X"` cuando todos los sensores abiertos terminaron de cerrarse durante el armado en espera y ya se anunció el cierre completo.
+- [Notas de versión](docs/RELEASE_NOTES_3.9.5.md)
+
 ## [3.9.4] - 2026-12-18
 
 - El chequeo público de salud devuelve solo disponibilidad, versión y runtime; ya no incluye identificadores ni estados del panel.

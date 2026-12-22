@@ -24,6 +24,8 @@ class PortonTtsNormalizationTests(unittest.TestCase):
         self.assertEqual(norm("PORTON VEHICULAR"), "Porton Vehicular")
         self.assertEqual(norm("Portón Vehicular"), "Portón Vehicular")
         self.assertEqual(norm("TV SALA"), "TV Sala")
+        self.assertEqual(norm("Puerta principal binary_sensor.puerta_principal", "binary_sensor.puerta_principal"), "Puerta principal")
+        self.assertEqual(norm("binary_sensor.puerta_principal"), "puerta principal")
 
 
 class WaitCompleteExpectedStatesTests(unittest.TestCase):
