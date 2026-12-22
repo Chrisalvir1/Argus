@@ -130,18 +130,14 @@ def open_blocking_sensors(panel, target) -> list[str]:
     mode_key = target.value.replace("armed_", "")
     config = panel._mode_config(mode_key) if hasattr(panel, "_mode_config") else {}
     sensors = config.get("sensors") if "sensors" in config else panel._sensors_for_state(target)
-    bypassed = set(
-        config.get("bypassed_sensors")
-        or config.get("bypassedSensors")
-        or []
-    )
-    bypassed.update(getattr(panel, "_cycle_bypassed", ()))
+    from .zones import is_sensor_bypassed
+    cycle_bypassed = set(getattr(panel, "_cycle_bypassed", ()))
     request = getattr(panel, "_arm_request", None) or {}
     recovering = request.get("recovered") and request.get("wait_for_sensors")
     return [
         entity_id
         for entity_id in dict.fromkeys(sensors)
-        if entity_id not in bypassed and (
+        if entity_id not in cycle_bypassed and not is_sensor_bypassed(config, entity_id) and (
             is_sensor_active(panel.hass, entity_id)
             or (recovering and getattr(panel.hass.states.get(entity_id), "state", None) in _UNKNOWN_STATES)
         )

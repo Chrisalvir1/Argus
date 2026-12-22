@@ -172,7 +172,18 @@ async def _apply_message_rule(hass, entry, key, message, options, lang, *, mode=
     cfg = scoped.get(mode, {})
     eligible = None
     if 'sensors' in cfg:
-        excluded = set(cfg.get('bypassed_sensors', cfg.get('bypassedSensors', [])))
+        import time as _time
+
+        bypassed = set(cfg.get('bypassed_sensors', cfg.get('bypassedSensors', [])))
+        s_settings = cfg.get('sensor_settings') or {}
+        now = _time.time()
+        excluded = {
+            s for s in set(bypassed) | set(s_settings)
+            if (s in bypassed or (s_settings.get(s) or {}).get('bypassed'))
+            and not (isinstance((s_settings.get(s) or {}).get('bypass_until'), (int, float))
+                     and (s_settings.get(s) or {}).get('bypass_until', 0) > 0
+                     and now >= float((s_settings.get(s) or {}).get('bypass_until')))
+        }
         eligible = set(cfg.get('sensors', [])) - excluded
     elif f'sensors_{mode}' in options:
         eligible = set(options.get(f'sensors_{mode}', []) or [])
