@@ -45,7 +45,9 @@ _ENTITY_TOKEN_RE = re.compile(
 
 def _spoken_entity_name(entity, entity_id: str) -> str:
     attrs = getattr(entity, 'attributes', {}) if entity is not None else {}
-    raw = str(attrs.get('friendly_name') or entity_id).strip()
+    raw = str(attrs.get('friendly_name') or '').strip()
+    if not raw:
+        return entity_id
     if raw != entity_id:
         raw = raw.replace(entity_id, ' ').strip()
     stripped = _ENTITY_TOKEN_RE.sub(' ', raw).strip()
