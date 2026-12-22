@@ -29,6 +29,14 @@ Objetivo de compatibilidad: Home Assistant Core 2026.12.2, verificado con prueba
 
 ---
 
+## Cambios en v3.9.5
+
+- Filtra sensores de batería, voltaje y diagnóstico en selectores de Modos y Zonas (especialmente en dispositivos Matter multientidad) y prioriza el nombre propio de cada entidad.
+- Limpia prefijos e IDs de entidad (`binary_sensor.*`, `sensor.*`) en los avisos TTS y evita repetir `"Argus armado en modo X"` cuando todos los sensores pendientes terminaron de cerrarse.
+- Corrige el guardado y eliminación de sensores en Zonas aunque existan entidades o dispositivos retirados previamente en Home Assistant, y actualiza el resumen de zonas al instante.
+
+[Notas de v3.9.5](docs/RELEASE_NOTES_3.9.5.md) · [Historial completo](CHANGELOG.md).
+
 ## Cambios en v3.9.4
 
 - El chequeo público de salud ya no muestra nombres ni estados de paneles.
@@ -181,7 +189,7 @@ Lee las [notas de v3.0.1](docs/RELEASE_NOTES_3.0.1.md). La validación visual en
 
 Config YAML opcional y detallado: [examples/configuration.yaml](examples/configuration.yaml). La voz se configura preferentemente en Argus → Modos / SOS → Voz de Argus. El YAML solo requiere `arming_voice` y permite definir motor, reproductores y textos predeterminados.
 
-Entorno validado para Argus Home Hub 3.9.4. Versiones fijadas por el lockfile: React/React DOM 19.3.1, Vite 8.4.4, TypeScript 7.1.2 (target y lib ES2026), Three.js 0.187.0 y react-grid-layout 3.1.0. El entorno declarado usa Node.js 26.15.1, pnpm 12.30.1 y Python 3.14.10. La integración no instala paquetes Python adicionales y usa el Python proporcionado por Home Assistant. Estas versiones describen el entorno declarado; no sustituyen las pruebas en tu instalación.
+Entorno validado para Argus Home Hub 3.9.5. Versiones fijadas por el lockfile: React/React DOM 19.3.1, Vite 8.4.4, TypeScript 7.1.2 (target y lib ES2026), Three.js 0.187.0 y react-grid-layout 3.1.0. El entorno declarado usa Node.js 26.15.1, pnpm 12.30.1 y Python 3.14.10. La integración no instala paquetes Python adicionales y usa el Python proporcionado por Home Assistant. Estas versiones describen el entorno declarado; no sustituyen las pruebas en tu instalación.
 
 ## 📖 ¿Qué es Argus Home Hub?
 
