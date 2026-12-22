@@ -130,14 +130,30 @@ def open_blocking_sensors(panel, target) -> list[str]:
     mode_key = target.value.replace("armed_", "")
     config = panel._mode_config(mode_key) if hasattr(panel, "_mode_config") else {}
     sensors = config.get("sensors") if "sensors" in config else panel._sensors_for_state(target)
-    from .zones import is_sensor_bypassed
+    import time as _time
+
+    bypassed = set(
+        config.get("bypassed_sensors")
+        or config.get("bypassedSensors")
+        or []
+    )
+    s_settings = config.get("sensor_settings") or {}
+    now = _time.time()
+
+    def _is_cfg_bypassed(sensor_id: str) -> bool:
+        st = s_settings.get(sensor_id) or {}
+        if sensor_id not in bypassed and not st.get("bypassed"):
+            return False
+        until = st.get("bypass_until")
+        return now < float(until) if isinstance(until, (int, float)) and until > 0 else True
+
     cycle_bypassed = set(getattr(panel, "_cycle_bypassed", ()))
     request = getattr(panel, "_arm_request", None) or {}
     recovering = request.get("recovered") and request.get("wait_for_sensors")
     return [
         entity_id
         for entity_id in dict.fromkeys(sensors)
-        if entity_id not in cycle_bypassed and not is_sensor_bypassed(config, entity_id) and (
+        if entity_id not in cycle_bypassed and not _is_cfg_bypassed(entity_id) and (
             is_sensor_active(panel.hass, entity_id)
             or (recovering and getattr(panel.hass.states.get(entity_id), "state", None) in _UNKNOWN_STATES)
         )

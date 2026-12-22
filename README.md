@@ -33,6 +33,7 @@ Objetivo de compatibilidad: Home Assistant Core 2026.12.2, verificado con prueba
 
 - Agrega **Omitir sensor (Bypass)** directamente en cada sensor dentro de **Zonas**, con check para omitirlo de forma **permanente** o **por cierto tiempo** (minutos u horas).
 - Al abrir un sensor omitido, no bloquea el armado ni dispara la alarma mientras esté activo el omitido o antes de que venza su temporizador.
+- Mejora el parpadeo en luces de color al dispararse la alarma y garantiza que se apaguen correctamente al desarmar.
 
 [Notas de v3.9.6](docs/RELEASE_NOTES_3.9.6.md) · [Historial completo](CHANGELOG.md).
 
