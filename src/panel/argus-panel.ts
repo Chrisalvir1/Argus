@@ -1617,7 +1617,8 @@ class ArgusPanel extends HTMLElement {
       this._haHeaderBottom = Math.round(rect.top);
     }
     const haTop = this._haHeaderBottom ?? (rect.top > 0 ? Math.round(rect.top) : 0);
-    const minTop = haTop + 10;
+    const safeTopProbe = parseFloat(getComputedStyle(this).paddingTop) || 0;
+    const minTop = Math.max(haTop + 10, safeTopProbe > 0 ? Math.round(safeTopProbe) + 10 : 10);
     const sentinelRect = sentinel.getBoundingClientRect();
     const shouldPin = sentinelRect.top < minTop;
     if (shouldPin) {
