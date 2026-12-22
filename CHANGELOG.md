@@ -1,3 +1,10 @@
+## [3.9.6] - 2026-12-22
+
+- Agrega opción **Omitir sensor (Bypass)** por sensor dentro del editor de Zonas: permite marcar con un check cualquier sensor para que no dispare la alarma (permanente o por cierto tiempo en minutos u horas).
+- Respeta `bypass_until` automáticamente en armado, bloqueo de sensores, voz TTS y disparo de alarma hasta que venza el tiempo configurado.
+- Mejora el parpadeo en luces RGB al dispararse la alarma (`blocking=False` tolerante a timeouts) y asegura el apagado con restablecimiento neutro al desarmar.
+- [Notas de versión](docs/RELEASE_NOTES_3.9.6.md)
+
 ## [3.9.5] - 2026-12-22
 
 - Filtra sensores de batería, voltaje y diagnóstico en selectores de Modos y Zonas (especialmente en dispositivos Matter multientidad) y prioriza el nombre real de cada entidad en lugar de sobrescribirlo con el nombre del dispositivo.

@@ -249,9 +249,15 @@ async def _brightness_pulse(panel, entity_id: str, service_data: dict, interval:
                 on_data["transition"] = 0
                 off_data["transition"] = 0
             while True:
-                await panel.hass.services.async_call("light", "turn_on", on_data, blocking=True)
+                try:
+                    await panel.hass.services.async_call("light", "turn_on", on_data, blocking=False)
+                except Exception:  # noqa: BLE001
+                    _LOGGER.debug("Argus blink turn_on failed for %s", entity_id)
                 await asyncio.sleep(interval)
-                await panel.hass.services.async_call("light", "turn_off", off_data, blocking=True)
+                try:
+                    await panel.hass.services.async_call("light", "turn_off", off_data, blocking=False)
+                except Exception:  # noqa: BLE001
+                    _LOGGER.debug("Argus blink turn_off failed for %s", entity_id)
                 await asyncio.sleep(interval)
         high = copy.deepcopy(service_data)
         low = copy.deepcopy(service_data)
@@ -331,7 +337,6 @@ async def _async_dispatch_with_output_profiles(self, activate: bool, sirens) -> 
         self._argus_light_restore = snapshots
 
     if not activate:
-        active_lights = set(tasks) | set(snapshots)
         stopping = [tasks.pop(entity) for entity in sirens if entity in tasks]
         for task in stopping:
             task.cancel()
@@ -345,12 +350,13 @@ async def _async_dispatch_with_output_profiles(self, activate: bool, sirens) -> 
                     snapshot = snapshots.pop(entity_id, None)
                     state = getattr(self, "_alarm_state", None)
                     if getattr(state, "value", state) == "disarmed":
-                        if entity_id not in active_lights:
-                            return
                         try:
-                            await self.hass.services.async_call("light", "turn_off", {"entity_id": entity_id}, blocking=True)
+                            await _restore_light_state(self.hass, entity_id, None)
                         except Exception:
-                            await self.hass.services.async_call("homeassistant", "turn_off", {"entity_id": entity_id}, blocking=True)
+                            try:
+                                await self.hass.services.async_call("light", "turn_off", {"entity_id": entity_id}, blocking=True)
+                            except Exception:
+                                await self.hass.services.async_call("homeassistant", "turn_off", {"entity_id": entity_id}, blocking=True)
                     else:
                         await _restore_light_state(self.hass, entity_id, snapshot)
                     return

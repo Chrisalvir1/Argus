@@ -462,10 +462,22 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
         by_entity = modes.get("__by_entity__", {})
         scoped = by_entity.get(self.entity_id)
         if isinstance(scoped, dict) or mode_key in modes:
+            import time as _time
+
             m_cfg = self._mode_config(mode_key)
             sensors = m_cfg.get("sensors") or []
-            bypassed = m_cfg.get("bypassed_sensors") or m_cfg.get("bypassedSensors") or []
-            return [sensor for sensor in dict.fromkeys(sensors) if sensor not in bypassed]
+            bypassed = set(m_cfg.get("bypassed_sensors") or m_cfg.get("bypassedSensors") or [])
+            s_settings = m_cfg.get("sensor_settings") or {}
+            now = _time.time()
+
+            def _is_bypassed(sensor_id: str) -> bool:
+                st = s_settings.get(sensor_id) or {}
+                if sensor_id not in bypassed and not st.get("bypassed"):
+                    return False
+                until = st.get("bypass_until")
+                return now < float(until) if isinstance(until, (int, float)) and until > 0 else True
+
+            return [sensor for sensor in dict.fromkeys(sensors) if not _is_bypassed(sensor)]
 
         # 3 – static YAML fallback
         if state == AlarmControlPanelState.ARMED_HOME:

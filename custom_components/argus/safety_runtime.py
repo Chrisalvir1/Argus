@@ -104,14 +104,26 @@ def install_safety_runtime():
     def safe_open(self, target):
         config = self._mode_config(target.value.replace("armed_", ""))
         sensors = config.get("sensors") if "sensors" in config else self._sensors_for_state(target)
+        import time as _time
+
         bypassed = set(
             config.get("bypassed_sensors")
             or config.get("bypassedSensors")
             or []
         )
+        s_settings = config.get("sensor_settings") or {}
+        now = _time.time()
+
+        def _is_cfg_bypassed(sensor_id: str) -> bool:
+            st = s_settings.get(sensor_id) or {}
+            if sensor_id not in bypassed and not st.get("bypassed"):
+                return False
+            until = st.get("bypass_until")
+            return now < float(until) if isinstance(until, (int, float)) and until > 0 else True
+
         return list(dict.fromkeys(
             sensor for sensor in sensors
-            if sensor not in bypassed and _sensor_blocks(self.hass, sensor)
+            if not _is_cfg_bypassed(sensor) and _sensor_blocks(self.hass, sensor)
         ))
 
     async def reliable_arm(self, target, code=None, *, origin="service"):

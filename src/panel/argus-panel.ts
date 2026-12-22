@@ -4233,11 +4233,15 @@ class ArgusPanel extends HTMLElement {
         condition: existing.condition || 'open',
         delay: Number.isFinite(delay) ? Math.max(0, delay) : 0,
         delay_unit: existing.delay_unit === 'minutes' ? 'minutes' : 'seconds',
+        bypassed: Boolean(existing.bypassed),
+        bypass_until: typeof existing.bypass_until === 'number' ? existing.bypass_until : null,
+        bypass_duration: Number.isFinite(Number(existing.bypass_duration)) ? Math.max(0, Number(existing.bypass_duration)) : 0,
+        bypass_unit: existing.bypass_unit === 'hours' ? 'hours' : 'minutes',
       };
     }
     // Preserve a configured legacy entry delay when its sensor is migrated
     // into a zone. The mode editor no longer exposes this global control.
-    return { condition: 'open', delay: Number.isFinite(inheritedDelay) ? Math.max(0, inheritedDelay) : 0, delay_unit: 'seconds' };
+    return { condition: 'open', delay: Number.isFinite(inheritedDelay) ? Math.max(0, inheritedDelay) : 0, delay_unit: 'seconds', bypassed: false, bypass_until: null, bypass_duration: 0, bypass_unit: 'minutes' };
   }
 
   _renderZoneActivation(container: HTMLElement) {
@@ -4343,10 +4347,15 @@ class ArgusPanel extends HTMLElement {
             const unit = settings.delay_unit === 'minutes' ? 'minutes' : 'seconds';
             const waitingFor = settings.condition === 'close' ? (isEn ? 'closed' : 'cerrado') : (isEn ? 'open' : 'abierto');
             const delayValue = settings.delay ? (unit === 'minutes' ? Math.max(1, Math.round(settings.delay / 60)) : settings.delay) : 0;
-            return `<div class="zone-sensor-row" data-zone-sensor-row="${this._escapeHtml((entity.name || entity.entity_id).toLowerCase())} ${this._escapeHtml(entity.entity_id.toLowerCase())}"><label class="zone-sensor-heading"><input type="checkbox" data-zone-sensor="${this._escapeHtml(entity.entity_id)}" ${checked ? 'checked' : ''} ${assignedElsewhere || !this._isAdmin ? 'disabled' : ''}> <span><strong>${this._escapeHtml(entity.name || entity.entity_id)}</strong><small>${this._escapeHtml(entity.entity_id)} · ${this._escapeHtml(entity.state || '')}${modeLabel ? ` · ${isEn ? 'Modes' : 'Modos'}: ` + this._escapeHtml(modeLabel) : ''}</small></span></label>${assignedElsewhere ? `<small class="zone-assigned-note">${isEn ? 'Assigned to Zone' : 'Asignado a Zona'} ${assignedElsewhere.number}</small>` : ''}${checked ? `<div class="zone-sensor-settings">
+            const bypassUnit = settings.bypass_unit === 'hours' ? 'hours' : 'minutes';
+            const bypassActive = Boolean(settings.bypassed) && (!settings.bypass_until || settings.bypass_until > Math.floor(Date.now() / 1000));
+            const bypassTimed = Boolean(settings.bypass_duration);
+            const bypassValue = settings.bypass_duration ? (bypassUnit === 'hours' ? Math.max(1, Math.round(settings.bypass_duration / 60)) : settings.bypass_duration) : 30;
+            return `<div class="zone-sensor-row" data-zone-sensor-row="${this._escapeHtml((entity.name || entity.entity_id).toLowerCase())} ${this._escapeHtml(entity.entity_id.toLowerCase())}"><label class="zone-sensor-heading"><input type="checkbox" data-zone-sensor="${this._escapeHtml(entity.entity_id)}" ${checked ? 'checked' : ''} ${assignedElsewhere || !this._isAdmin ? 'disabled' : ''}> <span><strong>${this._escapeHtml(entity.name || entity.entity_id)}${bypassActive ? ` <span class="device-fact" style="background:rgba(245,158,11,.2);color:#fbbf24;border-color:rgba(245,158,11,.4)">${isEn ? 'Bypassed' : 'Omitido'}</span>` : ''}</strong><small>${this._escapeHtml(entity.entity_id)} · ${this._escapeHtml(entity.state || '')}${modeLabel ? ` · ${isEn ? 'Modes' : 'Modos'}: ` + this._escapeHtml(modeLabel) : ''}</small></span></label>${assignedElsewhere ? `<small class="zone-assigned-note">${isEn ? 'Assigned to Zone' : 'Asignado a Zona'} ${assignedElsewhere.number}</small>` : ''}${checked ? `<div class="zone-sensor-settings">
               <div class="zone-config-group"><span class="zone-config-title">${isEn ? 'Trigger when' : 'Disparar cuando'}</span><div class="zone-option-group">${conditions.map(([value, label]) => `<button type="button" class="zone-choice ${settings.condition === value ? 'is-selected' : ''}" data-zone-condition="${this._escapeHtml(entity.entity_id)}" data-zone-value="${value}" aria-pressed="${settings.condition === value}">${label}</button>`).join('')}</div></div>
               <div class="zone-config-group"><span class="zone-config-title">${isEn ? 'Response time' : 'Tiempo de respuesta'}</span><div class="zone-option-group"><button type="button" class="zone-choice ${!settings.delay ? 'is-selected' : ''}" data-zone-delay-mode="instant" data-zone-delay-sensor="${this._escapeHtml(entity.entity_id)}" aria-pressed="${!settings.delay}">${isEn ? '⚡ Instant' : '⚡ Instantáneo'}</button><button type="button" class="zone-choice ${settings.delay ? 'is-selected' : ''}" data-zone-delay-mode="wait" data-zone-delay-sensor="${this._escapeHtml(entity.entity_id)}" aria-pressed="${Boolean(settings.delay)}">${isEn ? `⏱ Wait (${waitingFor})` : `⏱ Con espera de ${waitingFor}`}</button></div>
               ${settings.delay ? `<label class="zone-delay-field">${isEn ? `Wait while sensor is ${waitingFor} for` : `Esperar con el sensor ${waitingFor} durante`} <input type="number" data-zone-delay="${this._escapeHtml(entity.entity_id)}" min="1" max="${unit === 'minutes' ? 60 : 3600}" value="${delayValue}" inputmode="numeric"><span class="zone-unit-group"><button type="button" class="zone-unit ${unit === 'seconds' ? 'is-selected' : ''}" data-zone-delay-unit="seconds" data-zone-delay-sensor="${this._escapeHtml(entity.entity_id)}">${isEn ? 'seconds' : 'segundos'}</button><button type="button" class="zone-unit ${unit === 'minutes' ? 'is-selected' : ''}" data-zone-delay-unit="minutes" data-zone-delay-sensor="${this._escapeHtml(entity.entity_id)}">${isEn ? 'minutes' : 'minutos'}</button></span></label>` : ''}</div>
+              <div class="zone-config-group"><span class="zone-config-title">${isEn ? 'Bypass sensor' : 'Omitir sensor (Bypass)'}</span><label class="zone-mode-chip" style="margin-bottom:6px"><input type="checkbox" data-zone-bypass="${this._escapeHtml(entity.entity_id)}" ${settings.bypassed ? 'checked' : ''}> ${isEn ? 'Ignore this sensor (will not trigger alarm)' : 'Omitir este sensor (no dispara la alarma)'}</label>${settings.bypassed ? `<div class="zone-option-group"><button type="button" class="zone-choice ${!bypassTimed ? 'is-selected' : ''}" data-zone-bypass-mode="permanent" data-zone-bypass-sensor="${this._escapeHtml(entity.entity_id)}" aria-pressed="${!bypassTimed}">${isEn ? '♾️ Permanent' : '♾️ Permanente'}</button><button type="button" class="zone-choice ${bypassTimed ? 'is-selected' : ''}" data-zone-bypass-mode="timed" data-zone-bypass-sensor="${this._escapeHtml(entity.entity_id)}" aria-pressed="${bypassTimed}">${isEn ? '⏱ For a set time' : '⏱ Por cierto tiempo'}</button></div>${bypassTimed ? `<label class="zone-delay-field">${isEn ? 'Bypass for' : 'Omitir durante'} <input type="number" data-zone-bypass-duration="${this._escapeHtml(entity.entity_id)}" min="1" max="${bypassUnit === 'hours' ? 168 : 1440}" value="${bypassValue}" inputmode="numeric"><span class="zone-unit-group"><button type="button" class="zone-unit ${bypassUnit === 'minutes' ? 'is-selected' : ''}" data-zone-bypass-unit="minutes" data-zone-bypass-sensor="${this._escapeHtml(entity.entity_id)}">${isEn ? 'minutes' : 'minutos'}</button><button type="button" class="zone-unit ${bypassUnit === 'hours' ? 'is-selected' : ''}" data-zone-bypass-unit="hours" data-zone-bypass-sensor="${this._escapeHtml(entity.entity_id)}">${isEn ? 'hours' : 'horas'}</button></span></label>` : ''}` : ''}</div>
               <p class="zone-sensor-hint">${isEn ? 'Closing the sensor cancels an open-sensor delay; an already triggered alarm remains active until manually disarmed.' : 'Al cerrar el sensor, Argus cancela una espera de apertura; una alarma ya disparada permanece activa hasta desarmarla manualmente.'}</p>
             </div>` : ''}</div>`;
           }).join('')}</div>
@@ -4397,6 +4406,38 @@ class ArgusPanel extends HTMLElement {
     container.querySelectorAll<HTMLButtonElement>('[data-zone-delay-unit]').forEach(button => button.addEventListener('click', () => {
       const settings = this._zoneDraft.sensor_settings[button.dataset.zoneDelaySensor];
       settings.delay_unit = button.dataset.zoneDelayUnit;
+      this._renderZones(container);
+    }));
+    container.querySelectorAll<HTMLInputElement>('[data-zone-bypass]').forEach(input => input.addEventListener('change', () => {
+      const id = input.dataset.zoneBypass;
+      this._zoneDraft.sensor_settings = this._zoneDraft.sensor_settings || {};
+      const settings = this._zoneDraft.sensor_settings[id] || (this._zoneDraft.sensor_settings[id] = this._zoneSettingForSensor(id));
+      settings.bypassed = input.checked;
+      if (!input.checked) { settings.bypass_until = null; settings.bypass_duration = 0; }
+      this._renderZones(container);
+    }));
+    container.querySelectorAll<HTMLButtonElement>('[data-zone-bypass-mode]').forEach(button => button.addEventListener('click', () => {
+      const settings = this._zoneDraft.sensor_settings[button.dataset.zoneBypassSensor];
+      if (button.dataset.zoneBypassMode === 'permanent') {
+        settings.bypass_duration = 0;
+        settings.bypass_until = null;
+      } else {
+        const mins = Math.max(1, Number(settings.bypass_duration) || 30);
+        settings.bypass_duration = mins;
+        settings.bypass_until = Math.floor(Date.now() / 1000) + mins * 60;
+      }
+      this._renderZones(container);
+    }));
+    container.querySelectorAll<HTMLInputElement>('[data-zone-bypass-duration]').forEach(input => input.addEventListener('change', () => {
+      const settings = this._zoneDraft.sensor_settings[input.dataset.zoneBypassDuration];
+      const val = Math.max(1, Number(input.value) || 1);
+      const mins = Math.min(10080, Math.round(val * (settings.bypass_unit === 'hours' ? 60 : 1)));
+      settings.bypass_duration = mins;
+      settings.bypass_until = Math.floor(Date.now() / 1000) + mins * 60;
+    }));
+    container.querySelectorAll<HTMLButtonElement>('[data-zone-bypass-unit]').forEach(button => button.addEventListener('click', () => {
+      const settings = this._zoneDraft.sensor_settings[button.dataset.zoneBypassSensor];
+      settings.bypass_unit = button.dataset.zoneBypassUnit;
       this._renderZones(container);
     }));
     container.querySelector('[data-zone-save]')?.addEventListener('click', () => this._saveZoneDraft());

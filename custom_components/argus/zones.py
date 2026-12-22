@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import copy
 import re
+import time
 import uuid
 
 _ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -84,7 +85,27 @@ def sanitize_zones(value: object, valid_entities: set[str] | None = None, valid_
             delay_unit = raw_setting.get("delay_unit", "seconds")
             if delay_unit not in {"seconds", "minutes"}:
                 raise ValueError("sensor delay unit must be seconds or minutes")
-            clean_settings[entity_id] = {"condition": condition, "delay": delay, "delay_unit": delay_unit}
+            bypassed = bool(raw_setting.get("bypassed", False))
+            bypass_until = raw_setting.get("bypass_until")
+            if bypass_until is not None:
+                if isinstance(bypass_until, bool) or not isinstance(bypass_until, (int, float)) or bypass_until < 0:
+                    raise ValueError("sensor bypass_until must be a positive timestamp")
+                bypass_until = float(bypass_until)
+            bypass_duration = raw_setting.get("bypass_duration", 0)
+            if isinstance(bypass_duration, bool) or not isinstance(bypass_duration, (int, float)) or not 0 <= bypass_duration <= 10080:
+                raise ValueError("sensor bypass_duration must be between 0 and 10080")
+            bypass_unit = raw_setting.get("bypass_unit", "minutes")
+            if bypass_unit not in {"minutes", "hours"}:
+                raise ValueError("sensor bypass_unit must be minutes or hours")
+            entry_setting = {"condition": condition, "delay": delay, "delay_unit": delay_unit}
+            if bypassed:
+                entry_setting["bypassed"] = True
+                if bypass_until:
+                    entry_setting["bypass_until"] = bypass_until
+                if bypass_duration:
+                    entry_setting["bypass_duration"] = int(bypass_duration)
+                entry_setting["bypass_unit"] = bypass_unit
+            clean_settings[entity_id] = entry_setting
         if valid_entities is not None:
             unknown = [item for item in entities if item not in valid_entities]
             if unknown:
@@ -155,10 +176,26 @@ def project_zone_modes(modes: dict, previous: list[dict], zones: list[dict]) -> 
                 if mode not in zone.get("modes", []) or not zone.get("enabled", True):
                     continue
                 for sensor, setting in zone.get("sensor_settings", {}).items():
-                    settings[sensor] = {"type": "instant" if setting["delay"] == 0 else "custom",
-                                        "delay": setting["delay"], "condition": setting["condition"]}
+                    projected_setting = {
+                        "type": "instant" if setting["delay"] == 0 else "custom",
+                        "delay": setting["delay"],
+                        "condition": setting["condition"],
+                    }
+                    if setting.get("bypassed"):
+                        projected_setting["bypassed"] = True
+                        if setting.get("bypass_until") is not None:
+                            projected_setting["bypass_until"] = setting["bypass_until"]
+                    settings[sensor] = projected_setting
             config["sensor_settings"] = settings
-            config["bypassed_sensors"] = [sensor for sensor in config.get("bypassed_sensors", []) if sensor not in managed]
+            zone_bypassed = [
+                sensor
+                for zone in zones
+                if zone.get("enabled", True) and mode in zone.get("modes", [])
+                for sensor, setting in zone.get("sensor_settings", {}).items()
+                if setting.get("bypassed")
+            ]
+            legacy_bypassed = [sensor for sensor in config.get("bypassed_sensors", []) if sensor not in managed]
+            config["bypassed_sensors"] = list(dict.fromkeys(legacy_bypassed + zone_bypassed))
         sos_config = scope.setdefault("sos", {})
         if not isinstance(sos_config, dict):
             sos_config = scope["sos"] = {}
@@ -213,6 +250,21 @@ def _restore_zone_sensor_fields(target: dict, source: dict) -> None:
                 dest[field] = copy.deepcopy(config[field])
             else:
                 dest.pop(field, None)
+
+
+def is_sensor_bypassed(config: dict | None, entity_id: str, now: float | None = None) -> bool:
+    """Return whether a sensor is currently bypassed (permanently or within a timed window)."""
+    if not isinstance(config, dict):
+        return False
+    settings = (config.get("sensor_settings") or {}).get(entity_id) or {}
+    in_list = entity_id in (config.get("bypassed_sensors") or config.get("bypassedSensors") or [])
+    if not in_list and not settings.get("bypassed"):
+        return False
+    bypass_until = settings.get("bypass_until")
+    if isinstance(bypass_until, (int, float)) and bypass_until > 0:
+        current = time.time() if now is None else now
+        return current < float(bypass_until)
+    return True
 
 
 def zone_event_payloads(zones: list[dict], entity_id: str, states) -> list[dict]:
