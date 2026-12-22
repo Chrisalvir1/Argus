@@ -1,3 +1,8 @@
+## [3.9.8] - 2026-12-22
+
+- Mantiene el top bar flotante siempre fijo (`is-pinned`) con `env(safe-area-inset-top)` para eliminar el brinco detrás de la Dynamic Island al hacer scroll en iPhone.
+- [Notas de versión](docs/RELEASE_NOTES_3.9.8.md)
+
 ## [3.9.7] - 2026-12-22
 
 - Respeta `env(safe-area-inset-top)` en el top bar flotante (`is-pinned`) para que en iPhone nunca suba detrás de la Dynamic Island o la barra de estado al hacer scroll.

@@ -1613,28 +1613,17 @@ class ArgusPanel extends HTMLElement {
       sentinel.style.height = '0px';
       return;
     }
-    if (rect.top > 0 && rect.top <= 120) {
-      this._haHeaderBottom = Math.round(rect.top);
-    }
-    const haTop = this._haHeaderBottom ?? (rect.top > 0 ? Math.round(rect.top) : 0);
     const safeTopProbe = parseFloat(getComputedStyle(this).paddingTop) || 0;
-    const minTop = Math.max(haTop + 10, safeTopProbe > 0 ? Math.round(safeTopProbe) + 10 : 10);
-    const sentinelRect = sentinel.getBoundingClientRect();
-    const shouldPin = sentinelRect.top < minTop;
-    if (shouldPin) {
-      const pad = window.innerWidth <= 750 ? 10 : 24;
-      const width = Math.min(1400, Math.max(240, Math.round(rect.width) - pad * 2));
-      const left = Math.round(rect.left + (rect.width - width) / 2);
-      const height = Math.round(topbar.getBoundingClientRect().height || 58);
-      sentinel.style.height = `${height + 12}px`;
-      this.style.setProperty('--argus-topbar-top', `${minTop}px`);
-      this.style.setProperty('--argus-topbar-left', `${left}px`);
-      this.style.setProperty('--argus-topbar-width', `${width}px`);
-      topbar.classList.add('is-pinned');
-    } else {
-      topbar.classList.remove('is-pinned');
-      sentinel.style.height = '0px';
-    }
+    const minTop = Math.max(Math.round(rect.top) + 10, safeTopProbe > 0 ? Math.round(safeTopProbe) + 10 : 10);
+    const pad = window.innerWidth <= 750 ? 10 : 24;
+    const width = Math.min(1400, Math.max(240, Math.round(rect.width) - pad * 2));
+    const left = Math.round(rect.left + (rect.width - width) / 2);
+    const height = Math.round(topbar.getBoundingClientRect().height || 58);
+    sentinel.style.height = `${height + 12}px`;
+    this.style.setProperty('--argus-topbar-top', `${minTop}px`);
+    this.style.setProperty('--argus-topbar-left', `${left}px`);
+    this.style.setProperty('--argus-topbar-width', `${width}px`);
+    topbar.classList.add('is-pinned');
   }
 
   _enhanceGlassSelects(root: ParentNode | null) {

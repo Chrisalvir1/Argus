@@ -2505,8 +2505,7 @@
   justify-content: space-between !important;
   gap: 12px !important;
   animation: none !important;
-  will-change: opacity, transform !important;
-  transition: opacity 180ms ease, transform 180ms ease !important;
+  transition: opacity 160ms ease !important;
 }
 
 :host .hero.argus-floating-topbar.is-pinned {
