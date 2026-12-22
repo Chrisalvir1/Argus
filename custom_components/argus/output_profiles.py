@@ -337,7 +337,6 @@ async def _async_dispatch_with_output_profiles(self, activate: bool, sirens) -> 
         self._argus_light_restore = snapshots
 
     if not activate:
-        active_lights = set(tasks) | set(snapshots)
         stopping = [tasks.pop(entity) for entity in sirens if entity in tasks]
         for task in stopping:
             task.cancel()
