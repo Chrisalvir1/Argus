@@ -2,7 +2,7 @@
 
 ### Alarma y disponibilidad
 
-- Recupera intrusión, SOS y el modo asociado tras reiniciar. Restablece la salida de alarma que sigue siendo necesaria cuando el dispositivo está disponible y apagado.
+- Recupera intrusión, SOS y el modo asociado tras reiniciar. Restablece la salida de alarma que sigue siendo necesaria cuando el dispositivo está disponible y apagado. Reinicia los efectos de luces del incidente sin dejar tareas antiguas activas al recargar.
 - Mantiene una intrusión disparada o SOS activo hasta una acción explícita. Los horarios siguen funcionando para los modos normales y para cancelar un armado que aún no ha terminado.
 - Correlaciona incidentes por área durante 60 segundos, cuenta una señal por sensor y limita la retención por instancia.
 - Verifica los PIN de armado, desarmado y detención de SOS fuera del bucle de Home Assistant. Serializa los intentos y descarta el resultado si cambia el estado o la configuración de credenciales.

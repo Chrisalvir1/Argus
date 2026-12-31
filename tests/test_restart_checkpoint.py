@@ -86,6 +86,21 @@ class Restart(IsolatedAsyncioTestCase):
         await panel._async_reconcile_alarm_outputs()
         panel._async_dispatch_sirens.assert_awaited_once_with(True, ["siren.intrusion"])
 
+    async def test_reload_restarts_required_light_effect_and_cancels_old_task(self):
+        panel = await self.start({
+            "state": "disarmed",
+            "panic": {"active": True, "outputs": ["light.patio"]},
+        }, outputs={"light.patio": SimpleNamespace(state="on")})
+        panel._async_dispatch_sirens.assert_awaited_once_with(True, ["light.patio"])
+        old_task = asyncio.create_task(asyncio.sleep(60))
+        panel._argus_flash_tasks = {"light.patio": old_task}
+        panel._unsub_sensors = panel._mqtt_unsub = None
+        panel._cancel_timers = Mock()
+        await panel.async_will_remove_from_hass()
+        self.assertTrue(old_task.cancelled())
+        self.assertFalse(panel._output_recovery_enabled)
+        self.assertEqual(panel._argus_flash_tasks, {})
+
     async def test_disarm_schedule_cannot_clear_an_active_intrusion(self):
         now = datetime.now(timezone.utc)
         runtime = {"state": "triggered", "triggered_mode": "away"}

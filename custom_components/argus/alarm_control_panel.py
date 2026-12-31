@@ -755,7 +755,7 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
         self._unsub_schedule = async_track_time_interval(
             self.hass, self._async_check_state_schedule, timedelta(seconds=30)
         )
-        await self._async_reconcile_alarm_outputs()
+        await self._async_reconcile_alarm_outputs(restore_effects=True)
 
     def _latest_scheduled_transition(self):
         """Return the most recent enabled local schedule occurrence."""
@@ -985,6 +985,14 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
 
     async def async_will_remove_from_hass(self) -> None:
         self._output_recovery_enabled = False
+        async with self._siren_lock:
+            flash_tasks = getattr(self, "_argus_flash_tasks", {})
+            stopping = tuple(flash_tasks.values())
+            flash_tasks.clear()
+            for task in stopping:
+                task.cancel()
+            if stopping:
+                await asyncio.gather(*stopping, return_exceptions=True)
         if self._unsub_sensors:
             self._unsub_sensors()
         if self._mqtt_unsub:
@@ -1485,7 +1493,7 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
             outputs.extend(self._get_siren_entities())
         return tuple(dict.fromkeys(outputs))
 
-    async def _async_reconcile_alarm_outputs(self) -> None:
+    async def _async_reconcile_alarm_outputs(self, *, restore_effects=False) -> None:
         """Retry available outputs that still belong to a latched incident."""
         if not self._output_recovery_enabled or not (
             self._panic_active or self._alarm_state == AlarmControlPanelState.TRIGGERED
@@ -1502,6 +1510,8 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
                     continue
                 state = self.hass.states.get(entity_id)
                 if state and (state.state == STATE_OFF or (
+                    restore_effects and entity_id.startswith("light.") and state.state == STATE_ON
+                ) or (
                     entity_id.startswith("alarm_control_panel.")
                     and state.state in ARMED_STATES | {AlarmControlPanelState.DISARMED}
                 )):
