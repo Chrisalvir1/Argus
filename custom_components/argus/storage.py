@@ -6,7 +6,6 @@ import base64
 import copy
 import datetime
 import logging
-import os
 import re
 import uuid
 
@@ -32,7 +31,7 @@ def _storage_lock(hass: HomeAssistant) -> asyncio.Lock:
 
 def _store(hass: HomeAssistant, entry_id: str | None = None) -> Store:
     key = f"{_STORAGE_KEY_GLOBAL}.{entry_id}" if entry_id else _STORAGE_KEY_GLOBAL
-    return Store(hass, _STORAGE_VERSION, key)
+    return Store(hass, _STORAGE_VERSION, key, private=True)
 
 
 async def async_restore_pin_limiters(hass: HomeAssistant, entry_id: str) -> None:
@@ -140,9 +139,7 @@ def _merge_defaults(data: object) -> dict:
     return result
 
 
-def _migrate_base64_file(hass: HomeAssistant, value: str, prefix: str) -> str:
-    if not isinstance(value, str) or not value.startswith("data:"):
-        return value
+def _decode_legacy_media(value: str) -> tuple[str, bytes] | None:
     match = re.match(r"^data:([^;]+);base64,", value)
     extensions = {
         "image/png": "png", "image/jpeg": "jpg", "image/jpg": "jpg",
@@ -150,25 +147,33 @@ def _migrate_base64_file(hass: HomeAssistant, value: str, prefix: str) -> str:
         "video/mp4": "mp4", "video/webm": "webm",
     }
     extension = extensions.get(match.group(1)) if match else None
-    if not extension:
-        return ""
+    if not extension or not match:
+        return None
+    if len(value) - match.end() > (_MAX_MEDIA_BYTES * 4 // 3) + 1024:
+        return None
     try:
-        encoded = value.split(",", 1)[1]
-        if len(encoded) > (_MAX_MEDIA_BYTES * 4 // 3) + 1024:
-            return ""
-        content = base64.b64decode(encoded, validate=True)
-        if len(content) > _MAX_MEDIA_BYTES:
-            return ""
-        directory = hass.config.path("www", "argus")
-        os.makedirs(directory, exist_ok=True)
-        target = os.path.join(directory, f"{prefix}_migrated.{extension}")
-        temporary = f"{target}.tmp"
-        with open(temporary, "wb") as handle:
-            handle.write(content)
-        os.replace(temporary, target)
-        return f"/local/argus/{os.path.basename(target)}"
-    except (ValueError, OSError):
+        content = base64.b64decode(value[match.end():], validate=True)
+    except ValueError:
+        return None
+    if not content or len(content) > _MAX_MEDIA_BYTES:
+        return None
+    return extension, content
+
+
+async def _async_migrate_legacy_media(hass: HomeAssistant, value: str) -> str:
+    decoded = await hass.async_add_executor_job(_decode_legacy_media, value)
+    if decoded is None:
         return ""
+    from .media import async_get_media_manager
+
+    extension, content = decoded
+    try:
+        manager = await async_get_media_manager(hass)
+        file = await manager.async_save_bytes(f"migrated.{extension}", content, migrating=True)
+    except OSError:
+        _LOGGER.warning("Could not migrate an Argus background to private storage")
+        return value
+    return file["url"]
 
 
 async def async_load_ui_data(hass: HomeAssistant, entry_id: str | None = None) -> dict:
@@ -235,18 +240,19 @@ async def async_load_ui_data(hass: HomeAssistant, entry_id: str | None = None) -
         if not enabled:
             data["zones"] = []
         changed = True
-    for field, prefix in (("panel_bg_file", "panel_bg"), ("hub_bg_file", "hub_bg")):
+    for field in ("panel_bg_file", "hub_bg_file"):
         value = data.get(field, "")
         if isinstance(value, str) and value.startswith("data:"):
-            data[field] = await hass.async_add_executor_job(_migrate_base64_file, hass, value, prefix)
-            changed = True
+            data[field] = await _async_migrate_legacy_media(hass, value)
+            changed |= data[field] != value
     images = data.get("background_images", [])
     if isinstance(images, list):
         migrated = []
-        for index, value in enumerate(images):
+        for value in images:
             if isinstance(value, str) and value.startswith("data:"):
-                value = await hass.async_add_executor_job(_migrate_base64_file, hass, value, f"bg_image_{index}")
-                changed = True
+                private_url = await _async_migrate_legacy_media(hass, value)
+                changed |= private_url != value
+                value = private_url
             if value:
                 migrated.append(value)
         data["background_images"] = migrated

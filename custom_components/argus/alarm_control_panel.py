@@ -394,8 +394,16 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
 
         # Health Diagnostic Attributes
         from .core.health import evaluate_system_health
-        states_dict = {st.entity_id: {"state": st.state, "attributes": dict(st.attributes)} for st in self.hass.states.async_all()}
-        health_rep = evaluate_system_health(states_dict, self._all_sensors(), self._siren_entity, self._mqtt_enabled)
+        sensors = self._all_sensors()
+        health_entities = set(sensors)
+        if self._siren_entity:
+            health_entities.add(self._siren_entity)
+        states_dict = {
+            entity_id: {"state": state.state, "attributes": dict(state.attributes)}
+            for entity_id in health_entities
+            if (state := self.hass.states.get(entity_id)) is not None
+        }
+        health_rep = evaluate_system_health(states_dict, sensors, self._siren_entity, self._mqtt_enabled)
         attrs["health_readiness_score"] = health_rep.readiness_score
         attrs["health_status"] = health_rep.status
         return attrs
@@ -461,30 +469,30 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
         modes = self._ui_config.get("modes", {})
         by_entity = modes.get("__by_entity__", {})
         scoped = by_entity.get(self.entity_id)
-        if isinstance(scoped, dict) or mode_key in modes:
-            import time as _time
-
-            m_cfg = self._mode_config(mode_key)
+        m_cfg = self._mode_config(mode_key)
+        if isinstance(scoped, dict) or "sensors" in m_cfg:
             sensors = m_cfg.get("sensors") or []
-            bypassed = set(m_cfg.get("bypassed_sensors") or m_cfg.get("bypassedSensors") or [])
-            s_settings = m_cfg.get("sensor_settings") or {}
-            now = _time.time()
+        elif state == AlarmControlPanelState.ARMED_HOME:
+            sensors = self._sensors_home or []
+        elif state == AlarmControlPanelState.ARMED_NIGHT:
+            sensors = self._sensors_night or []
+        else:
+            sensors = self._sensors_away or []
 
-            def _is_bypassed(sensor_id: str) -> bool:
-                st = s_settings.get(sensor_id) or {}
-                if sensor_id not in bypassed and not st.get("bypassed"):
-                    return False
-                until = st.get("bypass_until")
-                return now < float(until) if isinstance(until, (int, float)) and until > 0 else True
+        import time as _time
 
-            return [sensor for sensor in dict.fromkeys(sensors) if not _is_bypassed(sensor)]
+        bypassed = set(m_cfg.get("bypassed_sensors") or m_cfg.get("bypassedSensors") or [])
+        settings = m_cfg.get("sensor_settings") or {}
+        now = _time.time()
 
-        # 3 – static YAML fallback
-        if state == AlarmControlPanelState.ARMED_HOME:
-            return list(self._sensors_home or [])
-        if state == AlarmControlPanelState.ARMED_NIGHT:
-            return list(self._sensors_night or [])
-        return list(self._sensors_away or [])  # ARMED_AWAY
+        def is_bypassed(sensor_id: str) -> bool:
+            sensor_settings = settings.get(sensor_id) or {}
+            if sensor_id not in bypassed and not sensor_settings.get("bypassed"):
+                return False
+            until = sensor_settings.get("bypass_until")
+            return now < float(until) if isinstance(until, (int, float)) and until > 0 else True
+
+        return [sensor for sensor in dict.fromkeys(sensors) if not is_bypassed(sensor)]
 
     def _all_sensors(self) -> list[str]:
         """Return the union of all sensors across every mode config source."""

@@ -65,7 +65,9 @@ def evaluate_system_health(
 
         # Check Low Battery
         if st and isinstance(st.get("attributes"), dict):
-            bat = st["attributes"].get("battery_level") or st["attributes"].get("battery")
+            bat = st["attributes"].get("battery_level")
+            if bat is None or bat == "":
+                bat = st["attributes"].get("battery")
             try:
                 if bat is not None and float(bat) < 20.0:
                     score -= 10

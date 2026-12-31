@@ -22,7 +22,7 @@ Este documento define la capa de **API REST v1**, **WebSocket en tiempo real** y
 
 ## 2. Endpoints REST v1 y WebSocket en Home Assistant
 
-Autenticación mediante `Authorization: Bearer argus_tok_...` o `X-Argus-Token: argus_tok_...` (o `?token=...` en WebSocket):
+La API acepta `Authorization: Bearer argus_tok_...` o `X-Argus-Token: argus_tok_...`. El parámetro `token` se conserva en el WebSocket para clientes web anteriores. Las URLs con credenciales deben excluirse de los registros de acceso.
 
 | Método | Ruta en HA | Scope | Descripción |
 | :--- | :--- | :--- | :--- |
@@ -36,7 +36,10 @@ Autenticación mediante `Authorization: Bearer argus_tok_...` o `X-Argus-Token: 
 | `GET` | `/api/argus/v1/settings/tokens` | `tokens:manage` | Listar tokens activos |
 | `POST` | `/api/argus/v1/settings/tokens/generate` | `tokens:manage` | Generar nuevo Access Token |
 | `DELETE` | `/api/argus/v1/settings/tokens/{token_id}` | `tokens:manage` | Revocar Access Token |
-| `WS` | `/api/argus/v1/ws?token=...&channels=events,logs` | `control` / `logs:read` | Stream en vivo de cambios de estado y logs |
+| `WS` | `/api/argus/v1/ws?channels=events,logs` | `control` / `logs:read` | Stream en vivo de cambios de estado y logs. Se cierra al revocar o vencer el token. |
+
+Si hay varios paneles Argus cargados, las acciones requieren `entity_id` explícito. El destino debe ser un panel cargado por la integración.
+
 Para un widget o monitor, emite un token con `{"scopes":["status:read"]}` en el endpoint autorizado de generación de tokens o en `argus/generate_access_token`. Envíalo como Bearer por HTTPS y guárdalo como secreto. No uses un token de control. Los tokens existentes con `control` siguen funcionando sin regenerarlos. Si especificas `scopes`, la lista debe ser no vacía y contener únicamente permisos conocidos; si la omites se conserva el comportamiento legado. Si un monitor leía el estado desde `/health`, migra la lectura de panel a `/status` con la credencial de solo lectura.
 
 ---

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import asyncio
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -51,6 +52,8 @@ class AccessTokenAndLogBufferTests(unittest.IsolatedAsyncioTestCase):
         ha_core.Event = object
         ha_core.callback = lambda fn: fn
         ha_http = types.ModuleType("homeassistant.components.http")
+        ha_exceptions = types.ModuleType("homeassistant.exceptions")
+        ha_exceptions.HomeAssistantError = type("HomeAssistantError", (Exception,), {})
 
         class FakeView:
             @staticmethod
@@ -86,6 +89,7 @@ class AccessTokenAndLogBufferTests(unittest.IsolatedAsyncioTestCase):
             "homeassistant.const": ha_const,
             "homeassistant.core": ha_core,
             "homeassistant.components.http": ha_http,
+            "homeassistant.exceptions": ha_exceptions,
             "homeassistant.helpers": ha_helpers,
             "homeassistant.helpers.storage": ha_storage,
         }):
@@ -114,7 +118,10 @@ class AccessTokenAndLogBufferTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(await mgr.async_verify(created["token"], required_scope="control"))
 
             # Revoke
+            revoked = asyncio.Event()
+            mgr.watch_revocation(created["id"], revoked)
             self.assertTrue(await mgr.async_revoke(created["id"]))
+            self.assertTrue(revoked.is_set())
             self.assertIsNone(await mgr.async_verify(created["token"]))
 
             storage = types.ModuleType("argus_pkg.storage")
@@ -142,6 +149,7 @@ class AccessTokenAndLogBufferTests(unittest.IsolatedAsyncioTestCase):
             get=unittest.mock.Mock(return_value=panel),
         )
         hass.services = SimpleNamespace(async_call=AsyncMock())
+        hass.data.setdefault("argus", {})[rest.DATA_PANELS] = {"test-entry": panel}
 
         def request(raw_token=None, **body):
             headers = {"Authorization": f"Bearer {raw_token}"} if raw_token else {}
@@ -202,9 +210,16 @@ class AccessTokenAndLogBufferTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await generate.post(request(reader["token"]))).status, 401)
 
         legacy = await mgr.async_generate_token(scopes=["control"])
+        query_request = request()
+        query_request.query = {"token": legacy["token"]}
+        self.assertEqual((await status.get(query_request)).status, 401)
         legacy_status = json.loads((await status.get(request(legacy["token"]))).text)
         self.assertEqual(legacy_status["panels"][0]["attributes"], panel.attributes)
         self.assertTrue(legacy_status["zones_enabled"])
+        action_view = rest._ArgusAlarmActionView()
+        invalid_target = await action_view.post(request(legacy["token"], entity_id="alarm_control_panel.other"), "arm")
+        self.assertEqual(invalid_target.status, 404)
+        hass.services.async_call.assert_not_awaited()
         armed = await rest._ArgusAlarmActionView().post(request(legacy["token"], mode="away"), "arm")
         self.assertEqual(armed.status, 200)
         hass.services.async_call.assert_awaited_once_with(

@@ -1,4 +1,4 @@
-var e=`argus-hdr-promotion-styles`;function t(e){n(e)}function n(e){if(!e||e.__argusPremiumHDRApplied)return;e.__argusPremiumHDRApplied=!0;let t=e.prototype.connectedCallback;e.prototype.connectedCallback=function(){let e=typeof t==`function`?t.call(this):void 0;return r(this),e}}function r(t){let n=t.shadowRoot;if(!n||n.getElementById(e))return;let r=document.createElement(`style`);r.id=e,r.textContent=`
+var e=`argus-hdr-promotion-styles`;function t(e){(function(e){if(!e||e.__argusPremiumHDRApplied)return;e.__argusPremiumHDRApplied=!0;let t=e.prototype.connectedCallback;e.prototype.connectedCallback=function(){let e=typeof t==`function`?t.call(this):void 0;return n(this),e}})(e)}function n(t){let n=t.shadowRoot;if(!n||n.getElementById(e))return;let r=document.createElement(`style`);r.id=e,r.textContent=`
     :host {
       --argus-accent-green: #10b981;
       --argus-accent-amber: #f59e0b;
@@ -32,4 +32,4 @@ var e=`argus-hdr-promotion-styles`;function t(e){n(e)}function n(e){if(!e||e.__a
       }
     }
 
-  `,n.appendChild(r)}export{r as n,t};
+  `,n.appendChild(r)}export{n,t};

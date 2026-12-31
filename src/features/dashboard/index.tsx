@@ -180,7 +180,14 @@ function renderDashboard(panel: Panel) {
 export function applyReactDashboardLayout(C:CustomElementConstructor|undefined){
  if(!C||(C as any).__argusReactDashboard)return;(C as any).__argusReactDashboard=true;
  const p=(C as any).prototype,connected=p.connectedCallback,load=p._load,refresh=p._refreshLocalizedUi;
+ const disconnected=p.disconnectedCallback;
  p.connectedCallback=function(){const result=connected?.call(this);removeLegacyEditor(this);return result};
+ p.disconnectedCallback=function(){
+   this._argusReactRoot?.unmount();
+   this._argusReactRoot=undefined;
+   this._argusReactSetEditing=undefined;
+   return disconnected?.call(this);
+ };
  p._load=async function(){const result=await load?.call(this);renderDashboard(this);return result};
  p._refreshLocalizedUi=function(){const result=refresh?.call(this);renderDashboard(this);return result};
  p._toggleWidgetEditing=function(){this._argusReactSetEditing?.(!this._widgetEditing)};

@@ -1,4 +1,4 @@
-# Arquitectura de Argus 1.7
+# Arquitectura de Argus
 
 ## Principios
 
@@ -23,12 +23,7 @@
 
 ## Frontend
 
-`argus-bootstrap.js` carga el elemento histórico y aplica clientes pequeños:
-
-- `security-client.js`
-- `media-client.js`
-
-Esto permite seguir separando vistas sin una reescritura riesgosa de 380 KB en una sola entrega.
+`argus-bootstrap.js` importa el paquete de Vite. `src/app/index.ts` conecta el panel de Home Assistant con los clientes TypeScript de seguridad y medios, y carga por separado el editor React. El panel usa elementos web y Shadow DOM. El editor mantiene la geometría y los gestos, y carga Motion al soltar un widget cuando están habilitadas las animaciones.
 
 ## Medios firmados
 

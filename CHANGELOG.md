@@ -1,3 +1,14 @@
+## [3.10.0] - 2026-12-30
+
+- Corrige la supervisión de contactos al armar con configuraciones heredadas de sensores por modo y conserva la semántica de listas vacías explícitas.
+- Restringe acciones API a paneles Argus cargados, valida solicitudes y corta conexiones WebSocket cuando se revoca o expira su token.
+- Migra fondos heredados al almacenamiento privado de Home Assistant, evita crear nuevas copias públicas y elimina clientes JavaScript sin referencias.
+- Corrige el registro y ciclo de vida del panel en Shadow DOM; añade movimiento por teclado al editor y mejora el foco, Escape y limpieza de ventanas.
+- Mejora el contraste de botones primarios, secundarios, destructivos y distintivos de estado en la gestión de perfiles.
+- Añade el asentamiento visual de widgets con Motion 15.0.4 y respeta la preferencia de movimiento reducido.
+- Actualiza Vite, plugin de React, Three.js y pnpm. Mantiene TypeScript estable 7.1.2.
+- [Notas de versión](docs/RELEASE_NOTES_3.10.0.md)
+
 ## [3.9.8] - 2026-12-22
 
 - Mantiene el top bar flotante siempre fijo (`is-pinned`) con `env(safe-area-inset-top)` para eliminar el brinco detrás de la Dynamic Island al hacer scroll en iPhone.

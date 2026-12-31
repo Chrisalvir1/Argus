@@ -59,11 +59,6 @@ _VOICE_FIELDS = (
     CONF_ARMING_VOICE_MESSAGE_ADDITIONAL_TRIGGERED,
     CONF_ARMING_VOICE_MESSAGE_ALARM_SENSOR_CLOSED, "arming_voice_message_disarmed",
 )
-_MAX_UPLOAD_BYTES = 50 * 1024 * 1024
-_ALLOWED_MEDIA_EXTENSIONS = {
-    ".avif", ".gif", ".heic", ".heif", ".jpeg", ".jpg", ".m4v",
-    ".mov", ".mp4", ".png", ".webm", ".webp",
-}
 _SUPPORTED_DOMAINS = {
     "binary_sensor", "camera", "climate", "cover", "light", "lock",
     "media_player", "sensor", "siren", "switch", "alarm_control_panel",

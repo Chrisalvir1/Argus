@@ -22,3 +22,7 @@ minimumReleaseAgeExclude:
   - '@typescript/typescript-linux-riscv64@7.1.2'
   - '@typescript/typescript-openbsd-arm64@7.1.2'
   - '@typescript/typescript-linux-mips64el@7.1.2'
+  - motion@15.0.4
+  - framer-motion@15.0.4
+  - motion-dom@15.0.4
+  - motion-utils@15.0.4

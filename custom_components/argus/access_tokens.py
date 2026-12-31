@@ -50,6 +50,7 @@ class AccessTokenManager:
         self._lock = asyncio.Lock()
         self._data: dict[str, Any] = {"tokens": []}
         self._loaded = False
+        self._revocation_listeners: dict[str, set[asyncio.Event]] = {}
         self.bootstrap_plaintext_token: str | None = None
 
     async def async_ensure_loaded(self, *, auto_bootstrap: bool = True) -> None:
@@ -181,9 +182,21 @@ class AccessTokenManager:
                 if item.get("id") == token_id and not item.get("revoked"):
                     item["revoked"] = True
                     item["revoked_at"] = _now_iso()
+                    for listener in self._revocation_listeners.pop(token_id, ()):
+                        listener.set()
                     await self._store.async_save(self._data)
                     return True
         return False
+
+    def watch_revocation(self, token_id: str, event: asyncio.Event) -> None:
+        self._revocation_listeners.setdefault(token_id, set()).add(event)
+
+    def unwatch_revocation(self, token_id: str, event: asyncio.Event) -> None:
+        listeners = self._revocation_listeners.get(token_id)
+        if listeners is not None:
+            listeners.discard(event)
+            if not listeners:
+                del self._revocation_listeners[token_id]
 
     @staticmethod
     def _public_record(record: dict[str, Any]) -> dict[str, Any]:

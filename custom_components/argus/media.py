@@ -37,7 +37,7 @@ class ArgusMediaManager:
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
         self.directory = Path(hass.config.path(".storage", "argus_media"))
-        self._store = Store(hass, _MEDIA_STORE_VERSION, _MEDIA_STORE_KEY)
+        self._store = Store(hass, _MEDIA_STORE_VERSION, _MEDIA_STORE_KEY, private=True)
         self._secret = ""
 
     async def async_initialize(self) -> None:
@@ -74,16 +74,19 @@ class ArgusMediaManager:
             return None
         return path
 
-    async def async_save_bytes(self, original_name: str, content: bytes) -> dict:
+    async def async_save_bytes(self, original_name: str, content: bytes, *, migrating: bool = False) -> dict:
         extension = Path(os.path.basename(original_name)).suffix.lower()
         if extension not in _ALLOWED_EXTENSIONS:
             raise ValueError("Unsupported media type")
         if not content or len(content) > _MAX_UPLOAD_BYTES:
             raise ValueError("Invalid media size")
-        filename = f"{uuid.uuid4().hex}{extension}"
-        target = self.directory / filename
 
-        def _write() -> None:
+        def _write() -> str:
+            stem = hashlib.sha256(content).hexdigest() if migrating else uuid.uuid4().hex
+            filename = f"{stem}{extension}"
+            target = self.directory / filename
+            if migrating and target.is_file():
+                return filename
             descriptor, temporary = tempfile.mkstemp(dir=self.directory, prefix=".argus-")
             try:
                 with os.fdopen(descriptor, "wb") as handle:
@@ -94,8 +97,9 @@ class ArgusMediaManager:
             finally:
                 if os.path.exists(temporary):
                     os.unlink(temporary)
+            return filename
 
-        await self.hass.async_add_executor_job(_write)
+        filename = await self.hass.async_add_executor_job(_write)
         return await self.async_describe(filename)
 
     async def async_describe(self, filename: str) -> dict:

@@ -109,6 +109,11 @@ if (!customElements.get('argus-panel-card-editor')) {
 
 // ── Unified Argus Panel & Alarm Card ───────────────────────────────────────
 class ArgusPanelCard extends HTMLElement {
+  private priorBodyOverflow: string | undefined;
+  private readonly onFullscreenEscape = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && !event.defaultPrevented && this._fullscreen) this._exitFullscreen();
+  };
+
   static getStubConfig(hass) {
     const entity = findArgusEntity(hass) || 'alarm_control_panel.argus';
     return { entity, mode: 'compact', title: 'Argus Security' };
@@ -119,6 +124,7 @@ class ArgusPanelCard extends HTMLElement {
   }
 
   setConfig(config) {
+    if (this._fullscreen) this._exitFullscreen();
     this._config = {
       mode: 'compact',
       title: 'Argus Security',
@@ -214,17 +220,20 @@ class ArgusPanelCard extends HTMLElement {
     if (this._fsBtn) {
       this._fsBtn.addEventListener('click', () => this._toggleFullscreen());
     }
-    document.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && this._fullscreen) this._exitFullscreen();
-    });
   }
 
   connectedCallback() {
+    this.ownerDocument.addEventListener('keydown', this.onFullscreenEscape);
     if (Object.prototype.hasOwnProperty.call(this, 'hass')) {
       const value = this.hass;
       delete this.hass;
       this.hass = value;
     }
+  }
+
+  disconnectedCallback() {
+    this.ownerDocument.removeEventListener('keydown', this.onFullscreenEscape);
+    if (this._fullscreen) this._exitFullscreen();
   }
 
   set hass(hass) {
@@ -366,13 +375,15 @@ class ArgusPanelCard extends HTMLElement {
   }
 
   _enterFullscreen() {
+    if (this._fullscreen) return;
+    this.priorBodyOverflow = this.ownerDocument.body.style.overflow;
     this._fullscreen = true;
     this.classList.add('argus-fullscreen');
     if (this._fsBtn) {
       this._fsBtn.textContent = '✕';
       this._fsBtn.title = 'Salir de pantalla completa';
     }
-    document.body.style.overflow = 'hidden';
+    this.ownerDocument.body.style.overflow = 'hidden';
   }
 
   _exitFullscreen() {
@@ -382,7 +393,10 @@ class ArgusPanelCard extends HTMLElement {
       this._fsBtn.textContent = '⛶';
       this._fsBtn.title = 'Pantalla completa';
     }
-    document.body.style.overflow = '';
+    if (this.priorBodyOverflow !== undefined) {
+      this.ownerDocument.body.style.overflow = this.priorBodyOverflow;
+      this.priorBodyOverflow = undefined;
+    }
   }
 
   // Compact cards are content-sized. Returning a fixed six-row estimate makes

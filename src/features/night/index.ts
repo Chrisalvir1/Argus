@@ -171,7 +171,12 @@ function install(panel: any) {
   panel._openNightSettings = () => {
     setNight(false); lastTouch = Date.now();
     if (panel.shadowRoot.querySelector('.argus-night-settings')) return;
+    const trigger = panel.shadowRoot.activeElement;
     const overlay = document.createElement('div'); overlay.className = 'argus-night-settings';
+    const dismiss = () => {
+      overlay.remove();
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
+    };
     const form = document.createElement('form'); form.setAttribute('role','dialog'); form.setAttribute('aria-modal','true'); form.setAttribute('aria-label','Modo nocturno'); overlay.appendChild(form);
     const title = document.createElement('h2'); title.textContent = 'Modo nocturno · Pantalla completa'; form.appendChild(title);
     const checkbox = document.createElement('input'); checkbox.type='checkbox'; checkbox.checked=config.enabled;
@@ -200,11 +205,11 @@ function install(panel: any) {
     const lux=select('Detectar oscuridad con un sensor de luz','sensor',config.lux), presence=select('Recuperar colores al detectar presencia','binary_sensor',config.presence), brightness=select('Control de brillo de esta pantalla en HA','number',config.brightness);
     const threshold=number('Umbral de oscuridad (lux)',config.threshold,1,1000,advanced);
     const note=document.createElement('p');note.textContent='Solo funciona en pantalla completa. Con alto contraste conserva la visualización normal. Sin un control de brillo de la pantalla, solo se atenúa el panel.';form.appendChild(note);
-    const close=document.createElement('button');close.type='button';close.textContent='Cancelar';close.onclick=()=>overlay.remove();form.appendChild(close);
+    const close=document.createElement('button');close.type='button';close.textContent='Cancelar';close.onclick=dismiss;form.appendChild(close);
     const save=document.createElement('button');save.type='submit';save.textContent='Guardar';form.appendChild(save);
-    form.onsubmit=event=>{event.preventDefault();stopAmbient();ambientTried=false;config={enabled:checkbox.checked,deviceSensor:deviceSensor.checked,lights:lightInputs.filter(input=>input.checked).map(input=>input.value),lux:lux.value,presence:presence.value,brightness:brightness.value,threshold:Number(threshold.value),idle:Number(idle.value),start:Number(start.value.split(':')[0]),end:Number(end.value.split(':')[0])};try {localStorage.setItem(key(),JSON.stringify(config));}catch{note.textContent='No se pudo guardar la configuración en este navegador.';return;}overlay.remove();transition();};
+    form.onsubmit=event=>{event.preventDefault();const next={enabled:checkbox.checked,deviceSensor:deviceSensor.checked,lights:lightInputs.filter(input=>input.checked).map(input=>input.value),lux:lux.value,presence:presence.value,brightness:brightness.value,threshold:Number(threshold.value),idle:Number(idle.value),start:Number(start.value.split(':')[0]),end:Number(end.value.split(':')[0])};try {localStorage.setItem(key(),JSON.stringify(next));}catch{note.textContent='No se pudo guardar la configuración en este navegador.';return;}stopAmbient();ambientTried=false;config=next;dismiss();transition();};
     overlay.addEventListener('keydown',event=>{
-      if(event.key==='Escape') {event.stopPropagation();overlay.remove();}
+      if(event.key==='Escape') {event.preventDefault();event.stopPropagation();dismiss();}
       if(event.key==='Tab') {const nodes=[...form.querySelectorAll<HTMLElement>('input,select,button,summary')].filter(node=>node.getClientRects().length>0);const first=nodes[0],last=nodes[nodes.length-1];if(event.shiftKey && panel.shadowRoot.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey && panel.shadowRoot.activeElement===last){event.preventDefault();first.focus();}}
     });
     panel.shadowRoot.appendChild(overlay);checkbox.focus();

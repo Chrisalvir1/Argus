@@ -5,15 +5,10 @@ let submitPin: () => Promise<void>;
 let handleAction: (index: number, action: string) => Promise<void>;
 
 beforeAll(async () => {
-  const elements = new Map<string, CustomElementConstructor>();
   vi.stubGlobal('HTMLElement', class {});
   vi.stubGlobal('document', { createElement: () => ({}) });
-  vi.stubGlobal('customElements', {
-    get: (name: string) => elements.get(name),
-    define: (name: string, constructor: CustomElementConstructor) => elements.set(name, constructor),
-  });
-  await import('./argus-panel');
-  const prototype = elements.get('argus-panel-v2018')!.prototype;
+  const { ArgusPanel } = await import('./argus-panel');
+  const prototype = ArgusPanel.prototype;
   handleAction = prototype._handleAction;
   submitPin = prototype._submitPin;
   showPin = prototype._showPinModal;

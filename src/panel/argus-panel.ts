@@ -230,13 +230,13 @@ _tmpl.innerHTML = `
             <p class="small" id="p-notif-desc" style="margin:0 0 12px;opacity:.72"></p>
             <div id="notif-targets" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px"></div>
             <div style="display:flex;gap:8px;align-items:center">
-              <select id="notif-select" class="glass-control" style="flex:1;min-width:0"></select>
+              <select id="notif-select" class="glass-control" aria-labelledby="h-notifications" aria-describedby="p-notif-desc" style="flex:1;min-width:0"></select>
               <button type="button" class="ghost" id="btn-add-notif" style="white-space:nowrap">＋</button>
             </div>
             <div class="save-row" style="margin-top:12px">
               <button class="primary" id="btn-save-notif" style="width:100%"></button>
             </div>
-            <div id="notif-status" class="status" style="margin-top:8px;text-align:center;font-size:12px;font-weight:bold;min-height:18px"></div>
+            <div id="notif-status" class="status" role="status" style="margin-top:8px;text-align:center;font-size:12px;font-weight:bold;min-height:18px"></div>
           </div>
 
           <div class="access-section" id="access-tokens-section">
@@ -438,7 +438,7 @@ _tmpl.innerHTML = `
 `;
 
 /* ── Web Component ────────────────────────────────────────────────────── */
-class ArgusPanel extends HTMLElement {
+export class ArgusPanel extends HTMLElement {
   constructor() {
     super();
     this._showSosConfirm = false;
@@ -1505,7 +1505,7 @@ class ArgusPanel extends HTMLElement {
     document.addEventListener('fullscreenchange', this._onFsChange);
     document.addEventListener('webkitfullscreenchange', this._onFsChange);
     this._onEscape = event => {
-      if (event.key === 'Escape' && this.classList.contains('fullscreen-active')) {
+      if (event.key === 'Escape' && !event.defaultPrevented && this.classList.contains('fullscreen-active')) {
         this._exitFullscreenView();
       }
     };
@@ -8726,7 +8726,3 @@ class ArgusPanel extends HTMLElement {
   }
 
 }
-
-if (!customElements.get('argus-panel-v2018')) customElements.define('argus-panel-v2018', ArgusPanel);
-
-try { if (!customElements.get('argus-panel')) customElements.define('argus-panel', ArgusPanel); } catch(_) {}

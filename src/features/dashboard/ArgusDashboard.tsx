@@ -35,12 +35,41 @@ interface HostProps {
   onReset: () => void;
   sizes: ReturnType<typeof widgetSizeOptions>;
   onSize: (size: { w: number; h: number }) => void;
+  onMove: (dx: number, dy: number) => void;
   resizable: boolean;
   gestureStyle?: React.CSSProperties;
 }
 
-function Host({ widget, node, editing, onHide, onReset, sizes, onSize, resizable, gestureStyle }: HostProps) {
+const keyboardDirections: Record<string, readonly [number, number]> = {
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+};
+
+function Host({ widget, node, editing, onHide, onReset, sizes, onSize, onMove, resizable, gestureStyle }: HostProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const articleRef = useRef<HTMLElement>(null);
+  const wasMoving = useRef(false);
+  const moving = Boolean(gestureStyle);
+  useEffect(() => {
+    const settled = wasMoving.current && !moving;
+    wasMoving.current = moving;
+    const article = articleRef.current;
+    if (!settled || !article || !editing || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const host = (article.getRootNode() as ShadowRoot).host;
+    if (host?.classList.contains('argus-perf-essential')) return;
+    let cancelled = false;
+    let animation: { cancel(): void } | undefined;
+    void import('motion/mini').then(({ animate }) => {
+      if (!cancelled) animation = animate(article, { scale: [1.012, 0.998, 1] }, { duration: 0.22 });
+    }).catch(() => { /* CSS still settles the widget if Motion fails to load. */ });
+    return () => {
+      cancelled = true;
+      animation?.cancel();
+      article.style.removeProperty('scale');
+    };
+  }, [moving, editing]);
   useLayoutEffect(() => {
     if (!node) return;
     ref.current?.appendChild(node);
@@ -76,11 +105,19 @@ function Host({ widget, node, editing, onHide, onReset, sizes, onSize, resizable
     large: getT('widget_size_large', isEnWidget ? 'Large' : 'Amplio'),
   };
   return (
-    <article className="argus-widget" data-widget-kind={widget.kind} data-widget-id={widget.id} style={gestureStyle}>
+    <article ref={articleRef} className="argus-widget" data-widget-kind={widget.kind} data-widget-id={widget.id} style={gestureStyle}>
       <header
         className="argus-widget__edit-header argus-widget__drag-handle"
         aria-label={`${getT('drag', isEnWidget ? 'Move' : 'Mover')} ${widget.title}`}
         title={getT('drag', isEnWidget ? 'Drag from here to move' : 'Arrastra desde aquí para mover')}
+        tabIndex={editing && resizable ? 0 : undefined}
+        aria-keyshortcuts={editing && resizable ? 'ArrowUp ArrowDown ArrowLeft ArrowRight' : undefined}
+        onKeyDown={event => {
+          const direction = keyboardDirections[event.key];
+          if (event.target !== event.currentTarget || !resizable || !direction) return;
+          event.preventDefault();
+          onMove(...direction);
+        }}
       >
         <span className="argus-widget__grip" aria-hidden="true">⠿</span>
         <strong>{widget.title}</strong>
@@ -220,7 +257,7 @@ export function ArgusDashboard({
 
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
-      if (!editing) return;
+      if (!editing || event.defaultPrevented) return;
       if (event.key==='Escape') {
         setEditing(false);
         setMessage(getT('edit_dashboard_done', 'Edición finalizada'));
@@ -282,6 +319,17 @@ export function ArgusDashboard({
     else if (size.w !== item.w || size.h !== item.h) setMessage(getT('position_collision', 'Posición bloqueada por colisión'));
   };
 
+  const moveWithKeyboard = (item: Layout, dx: number, dy: number) => {
+    let y = item.y + dy;
+    if (dy && currentLayout.every(widget => widget.w === COLS[bp] && !widget.static)) {
+      const column = [...currentLayout].sort((a, b) => a.y - b.y);
+      const neighbor = column[column.indexOf(item) + dy];
+      if (neighbor) y = Math.max(0, neighbor.y + (neighbor.h - item.h) / 2 + dy);
+    }
+    const next = placeWidget(currentLayout, { ...item, x: item.x + dx, y }, COLS[bp]);
+    if (next !== currentLayout) commitGridLayout(next, getT('position_saved', 'Posición guardada'));
+  };
+
   const resetWidget = (id: string) => {
     const base = defaultLayouts[bp]?.find(value => value.i === id);
     const item = currentLayout.find(value => value.i === id);
@@ -321,6 +369,11 @@ export function ArgusDashboard({
 
   return (
     <div className={`argus-dashboard ${editing ? 'argus-dashboard--editing' : ''}`} ref={containerRef}>
+      {!editing && (
+        <button type="button" className="argus-dashboard__edit-entry" onClick={() => setEditing(true)}>
+          {getT('edit_dashboard', 'Editar tablero')}
+        </button>
+      )}
       {widgets.some(w => visibility[w.id] === false) && (
         <button
           type="button"
@@ -365,6 +418,7 @@ export function ArgusDashboard({
                     sizes={sizes}
                     resizable={resizable}
                     onSize={size => setSize(w.id, size)}
+                    onMove={(dx, dy) => { if (layout) moveWithKeyboard(layout, dx, dy); }}
                     gestureStyle={active && {
                       '--argus-gesture-x': active.offset.x + 'px',
                       '--argus-gesture-y': active.offset.y + 'px',

@@ -6,7 +6,6 @@ const INTERACTIVE_SELECTOR = '.user-card,.liquid-btn,.mode-btn,.lang-pill,.entry
 const CSS = `
 :host{--argus-motion-fast:120ms;--argus-motion-ease:cubic-bezier(.22,.8,.25,1)}
 #widget-grid,.dashboard-instances,#widget-grid>.dashboard-instances,#widget-grid>.dashboard-instances>.entry{animation:none!important;transition:none!important;opacity:1!important;transform:none!important;visibility:visible!important}
-#widget-grid.argus-motion-dashboard-enter,.dashboard-instances.argus-motion-dashboard-enter,.argus-motion-dashboard-prep{animation:none!important;transition:none!important;opacity:1!important;transform:none!important}
 .dashboard-instances>.entry{will-change:auto!important}
 .user-card.is-entering{pointer-events:none;box-shadow:0 0 0 1px rgba(120,190,255,.45),0 10px 24px rgba(0,60,140,.18)}
 .argus-motion-press{transform:scale(.982)!important;transition:transform var(--argus-motion-fast) var(--argus-motion-ease)!important}
@@ -20,11 +19,9 @@ type MotionState = {
   observer: MutationObserver | null;
   observerFrame: number;
   rafs: Set<number>;
-  timers: Set<number>;
   cleanups: Set<() => void>;
   pressed: Set<Element>;
   profileControl: Element | null;
-  api: any;
 };
 
 type MotionPanel = ArgusPanelHost & {
@@ -47,8 +44,7 @@ function getState(panel: MotionPanel): MotionState {
   if (panel[STATE_KEY]) return panel[STATE_KEY]!;
   const state: MotionState = {
     panel, active: false, observer: null, observerFrame: 0,
-    rafs: new Set(), timers: new Set(), cleanups: new Set(),
-    pressed: new Set(), profileControl: null, api: null
+    rafs: new Set(), cleanups: new Set(), pressed: new Set(), profileControl: null,
   };
   Object.defineProperty(panel, STATE_KEY, { value: state, writable: true, configurable: true });
   return state;
@@ -98,6 +94,7 @@ function markProfileLoading(state: MotionState, control: Element | null) {
 function installObserver(state: MotionState) {
   if (state.observer || !state.panel.shadowRoot) return;
   state.observer = new MutationObserver(mutations => {
+    if (state.panel.shadowRoot?.getElementById(STYLE_ID)) return;
     if (!mutations.some(mutation => [...mutation.addedNodes].some(node => node instanceof Element && node.id !== STYLE_ID))) return;
     if (state.observerFrame) return;
     state.observerFrame = frame(state, () => {
@@ -124,10 +121,11 @@ function installInteractions(state: MotionState) {
     control.classList.add('argus-motion-press');
     state.pressed.add(control);
   }, true);
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach(type => listen(state, root, type, (event: Event) => {
-    const target = event.target as Element;
-    release(target?.closest?.(INTERACTIVE_SELECTOR));
-  }, true));
+  const releasePressed = () => state.pressed.forEach(release);
+  for (const type of ['pointerup', 'pointercancel']) {
+    listen(state, window, type, releasePressed, true);
+  }
+  listen(state, window, 'blur', releasePressed);
   listen(state, root, 'click', (event: Event) => {
     const target = event.target as HTMLElement;
     const card = target?.closest?.('.user-card') as HTMLElement | null;
@@ -143,7 +141,6 @@ function install(state: MotionState) {
   installStyles(state.panel);
   installInteractions(state);
   installObserver(state);
-  state.api = Object.freeze({ animateView: () => {}, stagger: () => {}, transitionBackground: () => () => {}, animateDashboard: () => {} });
 }
 
 function cleanup(state: MotionState) {
@@ -154,8 +151,6 @@ function cleanup(state: MotionState) {
   state.observerFrame = 0;
   state.rafs.forEach(cancelAnimationFrame);
   state.rafs.clear();
-  state.timers.forEach(clearTimeout);
-  state.timers.clear();
   state.cleanups.forEach(remove => remove());
   state.cleanups.clear();
   state.pressed.forEach(element => element.classList.remove('argus-motion-press'));

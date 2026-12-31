@@ -15,7 +15,7 @@ Dashboard contextual, zonas opcionales, armado en espera, bypass temporal con re
 
 **Actualización desde v2.6.8:** conserva la integración existente y sus entidades. Lee la [guía de migración](docs/MIGRATION_3.0.0.md) y las [notas de versión](docs/RELEASE_NOTES_3.0.0.md) antes de actualizar. Las novedades se configuran voluntariamente; no es obligatorio activar Zonas.
 
-Objetivo de compatibilidad: Home Assistant Core 2026.12.2, verificado con pruebas de backend y CI. El frontend compilado está incluido; Node.js no es necesario para instalar Argus.
+Objetivo de compatibilidad: Home Assistant Core 2026.12.4, verificado en laboratorio local. El frontend compilado está incluido; Node.js no es necesario para instalar Argus.
 
 <br>
 
@@ -28,6 +28,17 @@ Objetivo de compatibilidad: Home Assistant Core 2026.12.2, verificado con prueba
 </div>
 
 ---
+
+## Cambios en v3.10.0
+
+- Corrige el armado cuando una configuración antigua de modos deja sus sensores en las claves legacy. Argus vuelve a supervisar esos contactos; una lista vacía explícita sigue significando que el modo no tiene sensores.
+- Refuerza la API y los tokens: valida paneles Argus activos, limita y valida las entradas, y cierra la sesión WebSocket al revocar o expirar el token.
+- Migra fondos heredados a almacenamiento privado de Home Assistant. Retira clientes JavaScript que ya no se usan y elimina registros duplicados.
+- Corrige el alta y desmontaje del panel dentro del Shadow DOM, añade controles de teclado al editor y mejora el foco y Escape en ventanas. Motion anima el asentamiento del widget respetando movimiento reducido.
+- Mejora el contraste de los controles primarios, secundarios, destructivos y estados de acceso en la gestión de perfiles.
+- Actualiza el entorno de frontend. TypeScript queda fijado a la estable 7.1.2; React y las disposiciones existentes de móvil y escritorio se conservan.
+
+[Notas de v3.10.0](docs/RELEASE_NOTES_3.10.0.md) · [Historial completo](CHANGELOG.md).
 
 ## Cambios en v3.9.8
 
@@ -209,7 +220,7 @@ Lee las [notas de v3.0.1](docs/RELEASE_NOTES_3.0.1.md). La validación visual en
 
 Config YAML opcional y detallado: [examples/configuration.yaml](examples/configuration.yaml). La voz se configura preferentemente en Argus → Modos / SOS → Voz de Argus. El YAML solo requiere `arming_voice` y permite definir motor, reproductores y textos predeterminados.
 
-Entorno validado para Argus Home Hub 3.9.8. Versiones fijadas por el lockfile: React/React DOM 19.3.1, Vite 8.4.4, TypeScript 7.1.2 (target y lib ES2026), Three.js 0.187.0 y react-grid-layout 3.1.0. El entorno declarado usa Node.js 26.15.1, pnpm 12.30.1 y Python 3.14.10. La integración no instala paquetes Python adicionales y usa el Python proporcionado por Home Assistant. Estas versiones describen el entorno declarado; no sustituyen las pruebas en tu instalación.
+Entorno validado para Argus Home Hub 3.10.0. Versiones fijadas por `pnpm-lock.yaml`: React/React DOM 19.3.1, Vite 8.4.6, TypeScript 7.1.2 (target y lib ES2026), Three.js 0.188.0, react-grid-layout 3.1.0 y Motion 15.0.4. El entorno declarado usa Node.js 26.15.1, pnpm 12.31.0 y Python 3.14.10. FFmpeg se usó para revisar capturas de prueba y no se instala ni ejecuta en Home Assistant. La integración no instala paquetes Python adicionales y usa el Python proporcionado por Home Assistant. Consulta la [auditoría de dependencias](docs/DEPENDENCIES_3.10.0_2026-12-30.md).
 
 ## 📖 ¿Qué es Argus Home Hub?
 
@@ -219,7 +230,7 @@ Construido sobre una arquitectura ultra-ligera de última generación con **Type
 
 ### Arquitectura
 
-React, TypeScript y Vite para la interfaz; núcleo original Three.js con calidad adaptativa. Integración Python local con Home Assistant y actualizaciones por WebSocket. Las versiones exactas de desarrollo están en `package-lock.json`, `.python-version` y `pyproject.toml`.
+React, TypeScript y Vite para la interfaz; núcleo original Three.js con calidad adaptativa. Integración Python local con Home Assistant y actualizaciones por WebSocket. Las versiones exactas de desarrollo están en `pnpm-lock.yaml`, `.node-version`, `.python-version` y `pyproject.toml`.
 
 > [!IMPORTANT]
 > **Aviso de Responsabilidad:** Argus es un sistema de automatización y seguridad residencial local de código abierto para Home Assistant. No sustituye una central receptora de alarmas certificada ni garantiza conexión directa con servicios de policía o bomberos. Asegúrate de probar periódicamente sensores, sirenas, avisos sonoros y respaldos.

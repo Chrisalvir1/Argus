@@ -42,6 +42,16 @@ class TestStaticModeSensorScope(unittest.TestCase):
     def test_away_keeps_its_configured_sensors(self):
         self.assertEqual(sensors_for_state(self.panel(), AlarmControlPanelState.ARMED_AWAY), ["binary_sensor.patio"])
 
+    def test_default_mode_placeholders_keep_legacy_sensor_coverage(self):
+        panel = self.panel()
+        panel._ui_config = {"modes": {"home": {}, "away": {}, "night": {}}}
+        self.assertEqual(sensors_for_state(panel, AlarmControlPanelState.ARMED_AWAY), ["binary_sensor.patio"])
+
+    def test_explicit_empty_mode_does_not_restore_legacy_sensors(self):
+        panel = self.panel()
+        panel._ui_config = {"modes": {"away": {"sensors": []}}}
+        self.assertEqual(sensors_for_state(panel, AlarmControlPanelState.ARMED_AWAY), [])
+
     def test_empty_entity_config_overrides_stale_legacy_home(self):
         panel = self.panel()
         panel._ui_config = {"modes": {"home": {"sensors": ["binary_sensor.old"]}, "__by_entity__": {panel.entity_id: {"home": {}}}}}

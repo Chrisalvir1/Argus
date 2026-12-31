@@ -34,14 +34,15 @@ class TestHardeningContract(unittest.TestCase):
         self.assertIn("_preserve_redacted_user_pins", source)
         self.assertIn('_STORAGE_VERSION = 1', source)
 
-    @unittest.skip("Legacy architecture replaced by TypeScript")
     def test_modular_frontend_matches_hardened_contract(self) -> None:
         bootstrap = (COMPONENT / "www" / "argus-bootstrap.js").read_text(encoding="utf-8")
-        security = (COMPONENT / "www" / "security-client.js").read_text(encoding="utf-8")
+        frontend = (ROOT / "src" / "app" / "index.ts").read_text(encoding="utf-8")
+        security = (ROOT / "src" / "features" / "security" / "client.ts").read_text(encoding="utf-8")
         panel = (COMPONENT / "panel.py").read_text(encoding="utf-8")
-        self.assertIn("entry_id: entry.entry_id", security)
+        self.assertIn("entry_id:entry.entry_id", security.replace(" ", ""))
         self.assertNotIn("force_reset", security)
-        self.assertIn("applySecurityClient", bootstrap)
+        self.assertIn("applySecurityClient", frontend)
+        self.assertIn("react-dist/argus-frontend.js", bootstrap)
         self.assertIn("argus-bootstrap.js", panel)
         self.assertIn("cache_headers=False", panel)
 

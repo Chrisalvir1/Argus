@@ -74,7 +74,7 @@ class MemoryStore:
 
     records: dict[str, dict] = {}
 
-    def __init__(self, _hass, _version, key):
+    def __init__(self, _hass, _version, key, *, private=False):
         self.key = key
 
     async def async_load(self):

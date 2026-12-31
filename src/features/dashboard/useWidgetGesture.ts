@@ -25,6 +25,7 @@ type Gesture = {
   active: boolean;
   timer?: number;
   frame?: number;
+  sample?: { pointer: Point; position: Point; width: number };
   preview?: Preview;
 };
 
@@ -59,12 +60,11 @@ function scrollNearEdge(grid: HTMLElement, y: number) {
   else if (y > window.innerHeight - 56) window.scrollBy(0, 12);
 }
 
-function calculatePreview(gesture: Gesture): Preview {
-  const { item, grid, origin, pointer, layout, resizing, bp } = gesture;
+function calculatePreview(gesture: Gesture, position = gridOrigin(gesture.grid), width = gesture.grid.clientWidth): Preview {
+  const { item, origin, pointer, layout, resizing, bp } = gesture;
   const cols = COLS[bp];
-  const column = (grid.clientWidth - 2 * GRID_PADDING + GRID_MARGIN) / cols;
+  const column = Math.max(1, width - 2 * GRID_PADDING + GRID_MARGIN) / cols;
   const row = GRID_ROW_HEIGHT + GRID_MARGIN;
-  const position = gridOrigin(grid);
   const dx = pointer.x - origin.x + gesture.gridOrigin.x - position.x;
   const dy = pointer.y - origin.y + gesture.gridOrigin.y - position.y;
   const requested = resizing
@@ -131,7 +131,14 @@ export function useWidgetGesture(root: RefObject<HTMLElement | null>, editor: Ed
           Math.hypot(active.pointer.x - active.origin.x, active.pointer.y - active.origin.y) > 4) {
         scrollNearEdge(active.grid, active.pointer.y);
       }
-      const next = calculatePreview(active);
+      active.frame = window.requestAnimationFrame(frame);
+      const position = gridOrigin(active.grid);
+      const width = active.grid.clientWidth;
+      const last = active.sample;
+      if (last?.pointer === active.pointer && last.width === width &&
+          last.position.x === position.x && last.position.y === position.y) return;
+      active.sample = { pointer: active.pointer, position, width };
+      const next = calculatePreview(active, position, width);
       const prior = active.preview;
       const unchanged = prior && prior.offset.x === next.offset.x && prior.offset.y === next.offset.y &&
         prior.layout.every((item, i) => {
@@ -142,7 +149,6 @@ export function useWidgetGesture(root: RefObject<HTMLElement | null>, editor: Ed
         active.preview = next;
         setPreview(next);
       }
-      active.frame = window.requestAnimationFrame(frame);
     };
 
     const begin = (event: Event, id: number, touch: boolean, start: Point) => {

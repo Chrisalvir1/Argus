@@ -4,11 +4,7 @@ Argus controla funciones de seguridad doméstica. Los reportes responsables tien
 
 ## Versiones con soporte
 
-| Versión | Soporte |
-|---|---|
-| 1.6.x | Sí |
-| 1.5.x | Solo correcciones críticas |
-| Anteriores | No |
+Los informes se evalúan primero contra la última versión estable. Indica la versión exacta de Argus y de Home Assistant Core para comprobar si el problema afecta a instalaciones anteriores.
 
 ## Reportar una vulnerabilidad
 
@@ -23,7 +19,14 @@ No incluyas PIN, tokens, direcciones privadas, imágenes del hogar ni respaldos 
 
 ## Modelo de seguridad
 
-- La configuración administrativa requiere una sesión administradora de Home Assistant.
+- La configuración administrativa requiere los permisos de Home Assistant y Argus que correspondan a la operación.
+- Usa tokens externos con el permiso mínimo y fecha de vencimiento. Reserva `control` para clientes que deben operar la alarma.
 - Los PIN se almacenan mediante `scrypt` con salt aleatorio.
 - Argus no sustituye un sistema de alarma certificado ni garantiza comunicación con servicios de emergencia.
 - Los archivos servidos desde `/local` no son privados. No almacenes allí contenido sensible.
+
+## Acceso al host
+
+Home Assistant y su sistema operativo controlan SSH. Argus se ejecuta dentro de Core. Una cuenta del host con escritura sobre la configuración o el código cargado puede modificar la integración o sus datos. Usa una cuenta de administración separada, acceso remoto privado o por VPN, llaves SSH cuando el servicio sea necesario y autenticación multifactor para los usuarios de Home Assistant. Revisa los permisos del complemento de terminal y limita quién puede abrirlo. Conserva respaldos fuera del host y prueba su restauración.
+
+[Guía de seguridad de Home Assistant](https://www.home-assistant.io/docs/configuration/securing/) · [Documentación de Terminal & SSH](https://github.com/home-assistant/apps/blob/master/ssh/DOCS.md)

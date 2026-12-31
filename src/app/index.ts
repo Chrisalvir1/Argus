@@ -1,5 +1,5 @@
 import { applyNightMode } from '../features/night';
-import '../panel/argus-panel';
+import { ArgusPanel } from '../panel/argus-panel';
 import '../panel/argus-card';
 import{applyMediaClient}from'../features/media/client';
 import{applySecurityClient}from'../features/security/client';
@@ -12,9 +12,15 @@ import { applyMoreInfoHook } from '../features/more-info/hook';
 
 import type{ArgusPanelConstructor}from'../core/panel';
 
+// The custom element registry captures lifecycle callbacks at definition time.
+// Forward them so features loaded with the dashboard can join the lifecycle.
+class RegisteredArgusPanel extends ArgusPanel {
+  connectedCallback() { super.connectedCallback(); }
+  disconnectedCallback() { super.disconnectedCallback(); }
+}
+
  export function applyArgusFrontend(value?:CustomElementConstructor|undefined):void{
-   if(!value) value = customElements.get('argus-panel-v2018');
-  const C=value as ArgusPanelConstructor|undefined;
+  const C = (value ?? ArgusPanel) as ArgusPanelConstructor;
   if(!C||C.__argusTypedFrontend)return;
   C.__argusTypedFrontend=true;
   applySecurityClient(C);
@@ -37,4 +43,10 @@ import type{ArgusPanelConstructor}from'../core/panel';
     installDashboard(C, this);
   };
   applyNightMode(C);
+  if (!value && !customElements.get('argus-panel-v2018')) {
+    customElements.define('argus-panel-v2018', RegisteredArgusPanel);
+  }
+  if (!value && !customElements.get('argus-panel')) {
+    customElements.define('argus-panel', class extends RegisteredArgusPanel {});
+  }
  }

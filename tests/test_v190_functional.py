@@ -10,6 +10,7 @@ sys.modules["homeassistant"] = ha_mock
 sys.modules["homeassistant.core"] = ha_mock
 sys.modules["homeassistant.config_entries"] = ha_mock
 sys.modules["homeassistant.const"] = ha_mock
+sys.modules["homeassistant.exceptions"] = ha_mock
 sys.modules["homeassistant.helpers"] = ha_mock
 sys.modules["homeassistant.helpers.event"] = ha_mock
 sys.modules["homeassistant.helpers.dispatcher"] = ha_mock

@@ -66,10 +66,3 @@ async def ws_delete(hass, connection, msg) -> None:
         connection.send_result(msg["id"], {"success": True})
     else:
         connection.send_error(msg["id"], "not_found", "Media file not found")
-
-
-def install(websocket_module) -> None:
-    """Replace legacy public-media commands before command registration."""
-    websocket_module.ws_argus_upload_file = ws_upload
-    websocket_module.ws_argus_list_files = ws_list
-    websocket_module.ws_argus_delete_file = ws_delete

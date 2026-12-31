@@ -43,7 +43,7 @@ class TestStage5HealthPrivacyForensics(unittest.TestCase):
     def test_health_evaluation_degraded(self) -> None:
         states = {
             "binary_sensor.door": {"state": "unavailable", "attributes": {}},
-            "binary_sensor.window": {"state": "off", "attributes": {"battery_level": 15}},
+            "binary_sensor.window": {"state": "off", "attributes": {"battery_level": 0}},
         }
         report = health.evaluate_system_health(
             states_dict=states,
@@ -54,6 +54,7 @@ class TestStage5HealthPrivacyForensics(unittest.TestCase):
         self.assertLess(report.readiness_score, 80)
         self.assertIn(report.status, ("degraded", "critical"))
         self.assertGreater(len(report.issues), 0)
+        self.assertIn("low_battery_binary_sensor.window", {issue.issue_id for issue in report.issues})
 
     def test_cryptographic_forensic_chain_tamper_detection(self) -> None:
         e1 = events.format_audit_entry("system_start", "Argus booted", "System")
