@@ -1,3 +1,9 @@
+## [3.10.1] - 2026-12-31
+
+- Actualiza Python de desarrollo y CI a 3.14.11, la versión estable más reciente de la rama 3.14. Corrige la omisión del inventario de dependencias de v3.10.0.
+- Mantiene Python de Home Assistant como runtime del host; Argus no agrega requisitos Python a la integración.
+- [Notas de versión](docs/RELEASE_NOTES_3.10.1.md) · [Auditoría de dependencias](docs/DEPENDENCIES_3.10.1_2026-12-31.md)
+
 ## [3.10.0] - 2026-12-30
 
 - Corrige la supervisión de contactos al armar con configuraciones heredadas de sensores por modo y conserva la semántica de listas vacías explícitas.

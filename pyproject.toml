@@ -5,7 +5,7 @@ requires-python = ">=3.14,<3.16"
 dependencies = []
 
 [tool.argus.runtime]
-python = "3.14.10"
+python = "3.14.11"
 node = "26.15.1-lts"
 typescript = "7.1.2"
 ecmascript = "ES2026"

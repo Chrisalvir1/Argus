@@ -23,7 +23,7 @@ class TestV210RuntimeContract(unittest.TestCase):
                 self.assertIn("python-version-file: '.python-version'", source)
             else:
                 self.assertIn("python-version: ${{ matrix.python }}", source)
-                self.assertIn("python: ['3.14.10']", source)
+                self.assertIn("python: ['3.14.11']", source)
             self.assertIn("homeassistant==2026.12.4", source)
             self.assertIn("(3, 14, 0) <= sys.version_info < (3, 16, 0)", source)
 

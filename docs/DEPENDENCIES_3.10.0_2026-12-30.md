@@ -2,6 +2,8 @@
 
 Comprobación de las dependencias declaradas contra npm, PyPI y las releases oficiales el 30 de diciembre de 2026. El lockfile de pnpm fija las versiones de ejecución y compilación del frontend.
 
+**Corrección publicada el 31 de diciembre:** Python 3.14.11 ya estaba disponible cuando se hizo este informe. La fila de Python de v3.10.0 quedó desactualizada por error; v3.10.1 corrige el pin y la validación de CI. Consulta la [auditoría corregida](DEPENDENCIES_3.10.1_2026-12-31.md).
+
 ## Dependencias directas de npm
 
 | Paquete | Versión fijada | Versión estable publicada al revisar |
@@ -24,7 +26,7 @@ Comprobación de las dependencias declaradas contra npm, PyPI y las releases ofi
 | Componente | Versión | Fuente revisada |
 |---|---:|---|
 | Node.js LTS | [26.15.1](https://nodejs.org/en/blog/release/v26.15.1) | Índice oficial de Node.js |
-| Python | [3.14.10](https://www.python.org/downloads/release/python-31410/) | Runtime fijado en `.python-version` |
+| Python fijado en v3.10.0 | [3.14.10](https://www.python.org/downloads/release/python-31410/) | 3.14.11 estable disponible |
 | Home Assistant Core | [2026.12.4](https://pypi.org/project/homeassistant/2026.12.4/) | Versión estable disponible en PyPI |
 | `actions/checkout` | [v7.0.1](https://github.com/actions/checkout/releases/tag/v7.0.1) | Release oficial |
 | `actions/setup-python` | [v7.1.0](https://github.com/actions/setup-python/releases/tag/v7.1.0) | Release oficial |

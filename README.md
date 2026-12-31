@@ -29,6 +29,12 @@ Objetivo de compatibilidad: Home Assistant Core 2026.12.4, verificado en laborat
 
 ---
 
+## Cambios en v3.10.1
+
+- Actualiza el runtime fijado de desarrollo y CI a Python 3.14.11, último parche estable de la rama 3.14. La instalación de la integración sigue usando Python de Home Assistant.
+
+[Notas de v3.10.1](docs/RELEASE_NOTES_3.10.1.md) · [Auditoría de dependencias](docs/DEPENDENCIES_3.10.1_2026-12-31.md) · [Historial completo](CHANGELOG.md).
+
 ## Cambios en v3.10.0
 
 - Corrige el armado cuando una configuración antigua de modos deja sus sensores en las claves legacy. Argus vuelve a supervisar esos contactos; una lista vacía explícita sigue significando que el modo no tiene sensores.
@@ -220,7 +226,7 @@ Lee las [notas de v3.0.1](docs/RELEASE_NOTES_3.0.1.md). La validación visual en
 
 Config YAML opcional y detallado: [examples/configuration.yaml](examples/configuration.yaml). La voz se configura preferentemente en Argus → Modos / SOS → Voz de Argus. El YAML solo requiere `arming_voice` y permite definir motor, reproductores y textos predeterminados.
 
-Entorno validado para Argus Home Hub 3.10.0. Versiones fijadas por `pnpm-lock.yaml`: React/React DOM 19.3.1, Vite 8.4.6, TypeScript 7.1.2 (target y lib ES2026), Three.js 0.188.0, react-grid-layout 3.1.0 y Motion 15.0.4. El entorno declarado usa Node.js 26.15.1, pnpm 12.31.0 y Python 3.14.10. FFmpeg se usó para revisar capturas de prueba y no se instala ni ejecuta en Home Assistant. La integración no instala paquetes Python adicionales y usa el Python proporcionado por Home Assistant. Consulta la [auditoría de dependencias](docs/DEPENDENCIES_3.10.0_2026-12-30.md).
+Entorno validado para Argus Home Hub 3.10.1. Versiones fijadas por `pnpm-lock.yaml`: React/React DOM 19.3.1, Vite 8.4.6, TypeScript 7.1.2 (target y lib ES2026), Three.js 0.188.0, react-grid-layout 3.1.0 y Motion 15.0.4. El entorno declarado usa Node.js 26.15.1, pnpm 12.31.0 y Python 3.14.11. FFmpeg se usó para revisar capturas de prueba y no se instala ni ejecuta en Home Assistant. La integración no instala paquetes Python adicionales y usa el Python proporcionado por Home Assistant. Consulta la [auditoría de dependencias](docs/DEPENDENCIES_3.10.1_2026-12-31.md).
 
 ## 📖 ¿Qué es Argus Home Hub?
 
