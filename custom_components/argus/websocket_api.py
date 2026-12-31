@@ -25,7 +25,7 @@ from .const import (
     CONF_ARMING_VOICE_MESSAGE_ADDITIONAL_TRIGGERED,
     CONF_ARMING_VOICE_MESSAGE_ALARM_SENSOR_CLOSED,
 )
-from .security import PinAttemptLimiter, hash_pin, needs_rehash, validate_pin, verify_pin
+from .security import profile_active, PinAttemptLimiter, hash_pin, needs_rehash, validate_pin, verify_pin
 from .auth import (
     ArgusAuthError,
     _get_ha_actor,
@@ -1552,7 +1552,7 @@ async def ws_argus_verify_access_pin(hass, connection, msg) -> None:
             target_user = u
             break
 
-    if not target_user or not target_user.get("enabled", True):
+    if not profile_active(target_user):
         connection.send_error(msg["id"], "invalid_user", "User not found or disabled")
         return
 
@@ -1566,7 +1566,22 @@ async def ws_argus_verify_access_pin(hass, connection, msg) -> None:
         connection.send_error(msg["id"], "rate_limited", "Too many failed attempts; try again later")
         return
 
-    if not verify_pin(msg["pin"], target_user["access_pin_hash"]):
+    import asyncio
+    # A single in-flight verification per profile prevents concurrent guesses
+    # from starting while the failure counter is being updated.
+    lock = hass.data.setdefault(f"{DOMAIN}_login_lock_{entry_id}", asyncio.Lock())
+    if lock.locked():
+        connection.send_error(msg["id"], "busy", "Another verification is pending")
+        return
+    async with lock:
+        stored = target_user["access_pin_hash"]
+        valid = await hass.async_add_executor_job(verify_pin, msg["pin"], stored)
+        latest = await async_load_ui_data(hass, entry_id)
+        current = next((u for u in latest.get("users", []) if u.get("id") == argus_user_id), None)
+        if not profile_active(current) or current.get("access_pin_hash") != stored:
+            connection.send_error(msg["id"], "invalid_user", "Profile changed")
+            return
+    if not valid:
         blocked = limiter.record_failure(limiter_key)
         await async_append_audit_log(
             hass, "access_pin_rejected", f"Failed login for {target_user['name']}", user=actor_name,
@@ -1604,7 +1619,7 @@ async def ws_argus_select_profile(hass, connection, msg) -> None:
             target_user = u
             break
 
-    if not target_user or not target_user.get("enabled", True):
+    if not profile_active(target_user):
         connection.send_error(msg["id"], "invalid_user", "User not found or disabled")
         return
 

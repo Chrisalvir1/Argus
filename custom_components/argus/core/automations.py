@@ -2,7 +2,13 @@
 from __future__ import annotations
 
 import logging
+import os
 from typing import Any
+
+if os.getenv("ARGUS_NATIVE_CORE") == "1":
+    from argus_shadow import automation_allowed_v1
+else:
+    automation_allowed_v1 = None
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -15,6 +21,8 @@ ALLOWED_SERVICES = {
 
 def is_service_allowed(domain: str, service: str) -> bool:
     """Return whether local automation service call is permitted."""
+    if automation_allowed_v1 is not None:
+        return automation_allowed_v1(domain, service.lower())
     full_name = f"{domain}.{service}".lower()
     return full_name in ALLOWED_SERVICES or domain in {"notify", "light", "switch", "siren"}
 

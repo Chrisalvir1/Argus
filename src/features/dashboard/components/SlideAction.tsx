@@ -224,8 +224,9 @@ export function SlideAction({ panel, entryId, revision, disabled, kind, label, i
     dragging ? 'is-dragging' : '',
     activeSos ? 'sos-pulsing sos-active' : '',
   ].filter(Boolean).join(' ');
+  const english = panel._getCurrentLangCode?.() === 'en';
   const accessibleLabel = busy
-    ? (kind === 'disarm' ? 'Solicitando desarmado…' : 'Procesando SOS…')
+    ? (kind === 'disarm' ? (english ? 'Requesting disarm…' : 'Solicitando desarmado…') : (english ? 'Processing SOS…' : 'Procesando SOS…'))
     : touchMode ? (touchLabel || label) : label;
 
   return <div className={`argus-sta-wrap argus-sta-wrap--${kind}${kind === 'disarm' ? ' sta-armed' : ''}${touchMode ? ' sta-mode-touch' : ''}${activeSos ? ' sos-active' : ''}`}>

@@ -49,6 +49,14 @@ class Restart(IsolatedAsyncioTestCase):
             await panel.async_added_to_hass()
         return panel
 
+    async def test_trigger_and_sos_survive_together(self):
+        panel = await self.start({"state": "triggered", "triggered_mode": "night",
+                                  "panic": {"active": True, "outputs": ["siren.patio"]}})
+        self.assertEqual(panel._alarm_state, State.TRIGGERED)
+        self.assertEqual(panel._triggered_mode, "night")
+        self.assertTrue(panel._panic_active)
+        self.assertEqual(panel._active_panic_outputs, ("siren.patio",))
+
     async def test_wait_and_schedule(self):
         now = datetime.now(timezone.utc)
         runtime = {"state": "arming", "updated_at": (now - timedelta(hours=1)).isoformat(),

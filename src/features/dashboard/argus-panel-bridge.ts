@@ -9,7 +9,7 @@ export interface ArgusPanelBridge {
   getEntityState(entityId: string): any;
   isSensorActive(entity: any): boolean;
   modeButtonIcon(mode: string): string;
-  handleAction(index: number, action: string): void;
+  handleAction(index: number, action: string): Promise<boolean | void>;
   entries: any[];
   cardMode: boolean;
   selectedEntity?: string;

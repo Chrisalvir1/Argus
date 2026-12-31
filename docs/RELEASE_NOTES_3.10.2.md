@@ -1,42 +1,40 @@
-# Argus v3.10.2 en desarrollo
+# Argus v3.10.2 · Candidata de laboratorio
 
-Base v3.10.1, commit 0fe1576. Esta candidata se destina al laboratorio.
+La rama se basa en v3.10.1, commit `0fe1576`. Los ZIP y wheels se preparan localmente.
 
-## Cambios para integradores
+## Home Assistant
 
-Las credenciales guardadas conservan sus permisos y fechas. Los nuevos tokens sin ámbitos reciben solo status:read. El panel permite elegir los permisos y emite tokens de 30 días. REST y WebSocket admiten plazos explícitos de 1 a 3650 días. Sustituir el valor 0 por un plazo válido y planificar la rotación. Listar tokens ya no crea uno. Evitar conceder tokens:manage a paneles de solo lectura.
+- La espera de armado trata como bloqueantes los contactos sin estado confirmado. Las señales de intrusión se agrupan por área durante una ventana de 60 segundos desde el primer evento. Un mismo sensor cuenta una vez. Se conservan hasta 1 024 incidentes recientes por instancia.
+- La integración recupera el estado disparado y el modo asociado. SOS se guarda por separado, así que detenerlo conserva la intrusión. El cierre del contacto tampoco la cancela.
+- La verificación del PIN de armado, desarmado y detención de SOS pasa por un executor con intentos serializados por instancia. El resultado se descarta si cambian el estado o las credenciales durante la comprobación.
+- Los perfiles vencidos pierden autorización y las sesiones nuevas caducan a la hora. Los tokens nuevos tienen permisos explícitos. Por defecto solo se concede `status:read` durante 30 días. Las credenciales existentes conservan sus permisos y fecha.
+- Los eventos de auditoría nuevos incluyen metadatos en el cálculo de integridad. La verificación del tramo retenido permite detectar cambios locales y los registros anteriores se siguen leyendo.
 
-Los eventos de intrusión se agrupan por área desde la primera señal hasta el segundo 60 inclusive. Las repeticiones no suman confianza. Los eventos críticos se mantienen separados. El adaptador actual sigue asignando main_house. Pendiente definir retención de incidentes en memoria.
+## Rust
 
-## Laboratorio nativo
+Con el wheel correspondiente instalado en el entorno de HA, `ARGUS_NATIVE_CORE=1` activa Rust para clasificar contactos, resolver la espera de armado, filtrar transiciones de zona y bypass, correlacionar señales, validar cambios de modo, aplicar permisos de automatización y comprobar PIN scrypt/PBKDF2 ya guardados. Los adaptadores, los servicios, el ciclo de la entidad y las transiciones con efectos de HA siguen en Python. La extensión es opcional y la instalación estándar desde ZIP usa Python.
 
-El ZIP solo requiere el entorno habitual de HA. Para comparar en un entorno de desarrollo aislado con Rust y Maturin, ejecutar desde la raíz:
+En un entorno aislado, la comprobación `python native/check_shadow.py` compara 10 000 señales sintéticas. Coincidieron las 9 999 decisiones comparables. El microbenchmark local midió 42,5 ns por llamada Python y 61,0 ns al cruzar PyO3. La prueba mide solo la clasificación de un dato e incluye el coste de la llamada.
 
-```sh
-cargo test --locked --workspace --manifest-path native/Cargo.toml
-cargo build --locked -p argusd --manifest-path native/Cargo.toml
-python native/check_guard.py
-maturin build --locked --release -m native/py/Cargo.toml
-python -m pip install --no-index native/target/wheels/argus_shadow-*.whl
-ARGUS_SHADOW_COMPARE=1 python scripts/test_backend.py
-```
+## Interfaz
 
-La extensión compara únicamente la decisión de añadir, duplicar o separar señales ordinarias en una ventana activa. Los contadores shadow_checks y shadow_errors están en IncidentEngine. Sin extensión o sin la variable se conserva Python. Para volver al modo habitual, retirar la variable y reiniciar el laboratorio.
+Motion anima la entrada de ventanas, perfiles, cambios de conexión y menús. El tablero conserva sus gestos de edición y sus distribuciones por tamaño. El slider combina Liquid Glass con WebGL2 y conserva sus estilos CSS de respaldo. La animación es decorativa. La orden se envía una sola vez al extremo físico del slider y se mantiene pendiente mientras se valida el PIN o responde HA. Las pruebas de teclado, contraste y movimiento reducido cubren las superficies del laboratorio.
 
-argusd acepta un único mensaje de 18 bytes por conexión TLS 1.3. GUARD_BIND define la dirección local, GUARD_CLIENT_CA una CA dedicada a clientes y GUARD_CERT y GUARD_KEY los archivos PEM del servidor. Usar exclusivamente en loopback. El mensaje de salud contiene 18 ceros. La comparación usa tipo 1, edad y ventana en microsegundos como dos enteros i64 big endian y un byte 0 o 1 para indicar repetición. El servidor procesa conexiones de forma secuencial y no tiene acceso a actuadores. No constituye una frontera de autorización independiente. Quedan pendientes autenticación de usuarios, autorización por acción, almacenamiento, recuperación y pruebas en otro equipo.
+## Argus Guard
 
-## Interfaz y reversión
+Guard puede conservar un estado de alarma independiente. El portal autoriza cada acción con passkey y una revisión concreta del estado. Los certificados mTLS separan al operador, al sensor y a Home Assistant. El certificado asignado a HA solo permite leer. Una lectura actualizada del sensor es requisito para armar y el contador de muestras persiste tras reiniciar. La base SQLite guarda juntos la transición y su registro.
 
-El slider reutiliza el shader del dock y Motion sobre una capa decorativa. Mantiene CSS para movimiento reducido, contraste alto y equipos sin WebGL2. El panel sigue encargándose de los PIN. La promesa de apertura del teclado y la confirmación de la orden son etapas distintas. Queda pendiente reconciliar cortes de conexión y completar las pruebas físicas.
+El adaptador de E/S se probó con un contacto y una salida simulados. Una instalación real depende de un equipo administrado por separado y un controlador de relé o sirena adecuado al sitio. [Configuración del laboratorio y límites](ARGUS_GUARD_LAB.md).
 
-Para ensayar la actualización, respaldar la configuración del laboratorio, sustituir solo custom_components/argus con HA detenido y reiniciar. Para revertir, restaurar la carpeta de v3.10.1 y reiniciar. Revisar los tokens creados durante la prueba. La reversión del código no revoca credenciales. Falta validar HACS en HA OS, Container y Raspberry Pi, los binarios Linux y la aplicación Companion antes de publicar.
+## Validación
 
-## Resultados locales
+- Home Assistant Core 2026.12.4 arrancó con el ZIP extraído y una configuración vacía. El flujo creó una instancia, armó con un contacto simulado, conservó intrusión y SOS durante la recarga, detuvo SOS y desarmó. Revocar un token cerró su WebSocket. El wheel macOS pasó el mismo recorrido de instalación limpia. La reversión a v3.10.1 arrancó con la misma instancia desarmada en una copia del laboratorio.
+- Chromium y WebKit probaron el slider en Shadow DOM, los modos de movimiento y 100 ciclos de ventanas y menús. El panel compilado también pasó los recorridos de escritorio y móvil para arrastre reversible, redimensionado, teclado, cierre de diálogos y accesibilidad.
+- Pasaron 337 pruebas de backend por modo, cuatro pruebas de Core, 82 pruebas de frontend y cuatro de Rust. pnpm, RustSec y la auditoría del lock de Guard no reportaron vulnerabilidades conocidas al revisar. RustSec leyó su base de avisos y avisó que no pudo abrir el índice local del registro.
+- La carga inicial mide 392 872 bytes antes de comprimir. La validación física de fluidez en Companion y de los periféricos queda pendiente.
+- Se produjeron wheels macOS ARM64 y manylinux ARM64/x86-64. La integración local ejecutó el wheel macOS. La matriz Linux queda preparada para probar instalación y compatibilidad antes de distribuirlos.
+- El host de laboratorio ejecutó Core con Python 3.14.10. El frontend compilado con Node 26.15.1 coincide byte a byte con el build de laboratorio. CI declara Python 3.14.11.
 
-macOS ARM64 y Python 3.14.10 con Core 2026.12.4. Pasaron 333 pruebas de backend, 4 de Core con seis advertencias, 81 de Vitest, TypeScript y 2 de Rust. pnpm audit no reportó avisos conocidos. La compilación inicial mide 391 837 bytes. El ZIP de laboratorio se extrajo y verificó sin binarios nativos ni cachés de Python. No se auditó el registro de avisos de Rust. El proveedor ring de rustls emite un aviso de obsolescencia.
+## Actualización y reversión
 
-Con el wheel instalado, ejecutar `python native/check_shadow.py`. De 10 000 señales sintéticas, 9 999 fueron comparables y coincidieron. La mediana de siete series de 100 000 llamadas para clasificar una señal fue de 40,9 ns en Python y 57,1 ns al cruzar PyO3. La medición incluye la llamada desde Python y excluye almacenamiento y eventos HA. Antes de ampliar la migración conviene medir lotes.
-
-El laboratorio de Guard rechazó un cliente sin certificado y permitió la consulta de salud y tres clasificaciones con certificado. Los certificados efímeros se eliminan al terminar.
-
-Para los gestos, iniciar Vite en 127.0.0.1 puerto 49231. Con Playwright, Chrome y WebKit disponibles, ejecutar `node tests_browser/slides.cjs`. Se probó el componente en Shadow DOM con un comando simulado. Los gestos al 50, 90 y 99 por ciento y la pérdida de foco no emitieron órdenes. El extremo emitió una y la espera superior a 1,3 s bloqueó el segundo intento. Se retiró el canvas al activar movimiento reducido. No hay mediciones de FPS en dispositivos físicos.
+En una instalación de pruebas, respaldar la configuración y detener HA antes de sustituir `custom_components/argus`. Si se activó Rust, una reversión a la ruta normal requiere retirar `ARGUS_NATIVE_CORE` y reiniciar. Antes de volver a v3.10.1, guardar una copia de los datos y comprobar que tanto la intrusión como SOS estén terminados. La versión anterior no recupera esos estados con el formato nuevo. Revisar y revocar los tokens de prueba de acuerdo con sus permisos.

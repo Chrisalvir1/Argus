@@ -61,9 +61,9 @@ from .const import (
 from .mode_policy import mode_change_block_reason
 from .storage import (
     async_load_ui_data, async_append_audit_log,
-    async_get_alarm_runtime_state, async_save_alarm_runtime_state,
+    async_get_alarm_runtime_state, async_save_alarm_runtime_state, async_save_panic_state,
 )
-from .security import PinAttemptLimiter, verify_pin
+from .security import PinAttemptLimiter, verify_pin, profile_active
 from .arming_voice import async_announce_arming_wait_update
 
 _LOGGER = logging.getLogger(__name__)
@@ -657,7 +657,8 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
                     AlarmControlPanelState.ARMED_HOME,
                     AlarmControlPanelState.ARMED_AWAY,
                     AlarmControlPanelState.ARMED_NIGHT,
-                                ):
+                    AlarmControlPanelState.TRIGGERED,
+                ):
                     self._alarm_state = candidate
                     restored_from_runtime = True
             except ValueError:
@@ -674,7 +675,8 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
                     AlarmControlPanelState.ARMED_HOME,
                     AlarmControlPanelState.ARMED_AWAY,
                     AlarmControlPanelState.ARMED_NIGHT,
-                                ):
+                    AlarmControlPanelState.TRIGGERED,
+                ):
                     self._alarm_state = restored
                     runtime_state = {
                         "state": restored.value,
@@ -685,6 +687,14 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
             except ValueError:
                 self._alarm_state = AlarmControlPanelState.DISARMED
 
+        if self._alarm_state == AlarmControlPanelState.TRIGGERED:
+            mode = runtime_state.get("triggered_mode")
+            self._triggered_mode = mode if mode in ("away", "home", "night") else None
+        panic = runtime_state.get("panic")
+        if isinstance(panic, dict) and panic.get("active") is True:
+            self._panic_active = True
+            outputs = panic.get("outputs")
+            self._active_panic_outputs = tuple(x for x in outputs if isinstance(x, str)) if isinstance(outputs, list) else ()
         if self._alarm_state in ARMED_STATES:
             # Restore only omissions belonging to the recovered armed mode.
             saved_bypass = runtime_state.get("cycle_bypassed_sensors", [])
@@ -701,7 +711,8 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
                 entry_id=self._config_entry.entry_id,
             )
 
-        await self._async_reconcile_state_schedule(runtime_state, recovering=True)
+        if self._alarm_state != AlarmControlPanelState.TRIGGERED:
+            await self._async_reconcile_state_schedule(runtime_state, recovering=True)
         request = self._arm_request
         if request and request.get("recovered"):
             seconds = (datetime.fromisoformat(request["deadline"]) - datetime.now(timezone.utc)).total_seconds()
@@ -1032,6 +1043,7 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
             self._manual_hold = False
         await async_save_alarm_runtime_state(
             self.hass, self._config_entry.entry_id, self._alarm_state.value,
+            triggered_mode=getattr(self, "_triggered_mode", None),
             source=source, arming=arming, manual_hold=getattr(self, "_manual_hold", False),
             cycle_bypassed_sensors=sorted(self._cycle_bypassed),
         )
@@ -1324,7 +1336,7 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
         self.async_write_ha_state()
         _LOGGER.warning("Argus: ALARM TRIGGERED by %s", self._triggered_by)
 
-        await self._async_siren(True)
+        await asyncio.gather(self._async_siren(True), self._async_persist_trigger())
         if self._alarm_state != AlarmControlPanelState.TRIGGERED or revision != self._output_revision:
             return
         self.hass.async_create_task(self._evaluate_automations("triggered", sensor=self._triggered_by))
@@ -1362,16 +1374,18 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
         # Intrusion and SOS remain latched until an explicit stop/disarm.
         # Neither sensor closure nor trigger_time may silently end an incident.
 
-    async def _async_finish_trigger(self, trigger_detail: str) -> None:
-        """Persist and synchronize a latched alarm after publishing TRIGGERED."""
-        try:
-            await self._async_sync_panels(AlarmControlPanelState.TRIGGERED)
-        except Exception:  # noqa: BLE001
-            _LOGGER.exception("Argus: failed to dispatch triggered state to linked panels")
+    async def _async_persist_trigger(self) -> None:
         try:
             await self._async_persist_stable_state("trigger")
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Argus: failed to persist triggered state")
+
+    async def _async_finish_trigger(self, trigger_detail: str) -> None:
+        """Synchronize and audit a latched alarm after publishing TRIGGERED."""
+        try:
+            await self._async_sync_panels(AlarmControlPanelState.TRIGGERED)
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Argus: failed to dispatch triggered state to linked panels")
         try:
             await async_append_audit_log(
                 self.hass, "triggered", trigger_detail, user="Argus",
@@ -1639,41 +1653,64 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
             _LOGGER.warning("Argus: MQTT publish failed: %s", e)
 
     # ── Arm / Disarm ───────────────────────────────────────────────
-    def _matching_disarm_user(self, code):
-        """Return the enabled disarm-capable user matching a personal PIN."""
-        if not code:
-            return None
+    def _alarm_pin_credentials(self, include_duress: bool) -> tuple:
+        advanced = self._ui_config.get("advanced", {})
+        credentials = [
+            ("Master Admin", self._code, False),
+            ("Invitado", advanced.get("guest_code") if advanced.get("guest_code_enabled") else None, False),
+        ]
+        if include_duress:
+            credentials.insert(0, (None, advanced.get("duress_pin"), True))
         for user in self._ui_config.get("users", []):
-            if not user.get("enabled", True) or not user.get("permissions", {}).get("disarm", False):
-                continue
-            for key in ("master_pin_hash", "pin", "access_pin_hash"):
-                if user.get(key) and verify_pin(code, user[key]):
-                    expiry = user.get("expiration_date")
-                    if expiry:
-                        try:
-                            if datetime.now() > datetime.fromisoformat(expiry):
-                                break
-                        except (TypeError, ValueError):
-                            break
-                    return user
-        return None
+            if profile_active(user) and user.get("permissions", {}).get("disarm", False):
+                credentials.extend(
+                    (user.get("name"), user.get(key), False)
+                    for key in ("master_pin_hash", "pin", "access_pin_hash")
+                )
+        return tuple(item for item in credentials if item[1])
 
-    def _validate_code(self, code) -> bool:
-        """Validate global, guest, or an authorised user's personal PIN."""
-        if self._code and verify_pin(code, self._code):
-            return True
-        # Check guest PIN
-        adv = self._ui_config.get("advanced", {})
-        if adv.get("guest_code_enabled") and adv.get("guest_code"):
-            if verify_pin(code, adv["guest_code"]):
-                return True
-        return self._matching_disarm_user(code) is not None
+    async def _async_check_alarm_pin(self, code, actor_id: str, *, include_duress=False):
+        """Verify against a snapshot off the HA event loop and serialize attempts."""
+        entry_id = self._config_entry.entry_id
+        lock = self.hass.data.setdefault(f"{DOMAIN}_alarm_pin_lock_{entry_id}", asyncio.Lock())
+        if lock.locked():
+            raise HomeAssistantError("Another alarm PIN verification is pending")
+        limiter = self.hass.data.setdefault(f"{DOMAIN}_pin_limiter_{entry_id}", PinAttemptLimiter())
+        async with lock:
+            if limiter.is_blocked(actor_id):
+                raise HomeAssistantError("Too many failed PIN attempts; try again later")
+            credentials = self._alarm_pin_credentials(include_duress)
+            revision = getattr(self, "_output_revision", 0)
+            panic_epoch = getattr(self, "_panic_epoch", 0)
+
+            def match():
+                for name, stored, duress in credentials:
+                    if verify_pin(code, stored):
+                        return True, name, duress
+                return False, None, False
+
+            valid, name, duress = await self.hass.async_add_executor_job(match) if code and credentials else (False, None, False)
+            if (credentials != self._alarm_pin_credentials(include_duress)
+                    or revision != getattr(self, "_output_revision", 0)
+                    or panic_epoch != getattr(self, "_panic_epoch", 0)):
+                raise HomeAssistantError("Alarm or credentials changed. Check the state and retry")
+            if valid:
+                limiter.reset(actor_id)
+            else:
+                limiter.record_failure(actor_id)
+            return valid, name, duress
 
     async def async_alarm_disarm(self, code=None) -> bool | None:
         await self._require_alarm_actor_permission("disarm")
+        has_personal_pin = any(
+            user.get("enabled", True)
+            and user.get("permissions", {}).get("disarm", False)
+            and (user.get("master_pin_hash") or user.get("pin") or user.get("access_pin_hash"))
+            for user in self._ui_config.get("users", [])
+        )
         # Off cancels a pending request without a PIN; the alarm is not armed yet.
         if getattr(self, "_arm_request", None) and self._alarm_state in (AlarmControlPanelState.DISARMED, AlarmControlPanelState.ARMING):
-            if not self._code:
+            if not self._code and not has_personal_pin:
                 await self._async_cancel_arming_request("cancelled_from_off", disarm=True)
                 return
         actor_context = getattr(self, "_context", None)
@@ -1689,39 +1726,16 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
             )
             raise HomeAssistantError("Too many failed PIN attempts; try again later")
 
-        has_personal_pin = any(
-            user.get("enabled", True)
-            and user.get("permissions", {}).get("disarm", False)
-            and (user.get("master_pin_hash") or user.get("pin") or user.get("access_pin_hash"))
-            for user in self._ui_config.get("users", [])
-        )
-        adv = self._ui_config.get("advanced", {})
-        duress_pin = adv.get("duress_pin")
-        is_duress = bool(code and duress_pin and verify_pin(code, duress_pin))
-        if (self._code or has_personal_pin) and not is_duress and not self._validate_code(code):
-            limiter.record_failure(user_id or "default")
-            _LOGGER.warning("Argus: Disarm rejected — invalid or missing code")
-            await async_append_audit_log(
-                self.hass, "disarm_rejected", "Invalid or missing code", user=user_id, entry_id=self._config_entry.entry_id
-            )
-            raise HomeAssistantError("Invalid or missing alarm PIN")
-
-        limiter.reset(user_id or "default")
+        caller_name, is_duress = None, False
+        if self._code or has_personal_pin or (code and self._ui_config.get("advanced", {}).get("duress_pin")):
+            valid, caller_name, is_duress = await self._async_check_alarm_pin(code, user_id, include_duress=True)
+            if (self._code or has_personal_pin) and not valid:
+                await async_append_audit_log(
+                    self.hass, "disarm_rejected", "Invalid or missing code", user=user_id, entry_id=self._config_entry.entry_id
+                )
+                raise HomeAssistantError("Invalid or missing alarm PIN")
         if self._alarm_state == AlarmControlPanelState.DISARMED and not is_duress:
             return False
-
-        # Find which user code matches
-        caller_name = None
-        if code:
-            if verify_pin(code, self._code):
-                caller_name = "Master Admin"
-            else:
-                if adv.get("guest_code_enabled") and adv.get("guest_code") and verify_pin(code, adv["guest_code"]):
-                    caller_name = "Invitado"
-                else:
-                    matched_user = self._matching_disarm_user(code)
-                    if matched_user:
-                        caller_name = matched_user.get("name")
 
         if not caller_name:
             caller_name = await self._get_context_user(actor_context)
@@ -1850,7 +1864,10 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
             )
             raise HomeAssistantError(blocked_reason)
 
-        if self._code_arm_required and not self._validate_code(code):
+        if self._code_arm_required:
+            actor_id = str(getattr(getattr(self, "_context", None), "user_id", None) or "default")
+            valid, _, _ = await self._async_check_alarm_pin(code, actor_id)
+        if self._code_arm_required and not valid:
             _LOGGER.warning("Argus: Arm rejected — invalid code")
             await async_append_audit_log(self.hass, "arm_rejected", f"Invalid code for {target.value}", user="Argus", entry_id=self._config_entry.entry_id)
             raise HomeAssistantError("Invalid or missing alarm PIN")
@@ -2098,6 +2115,13 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
         await self._require_alarm_actor_permission("arm")
         await self._async_arm(AlarmControlPanelState.ARMED_NIGHT, code)
 
+    async def _persist_panic(self) -> None:
+        try:
+            await async_save_panic_state(self.hass, self._config_entry.entry_id,
+                                         self._panic_active, self._active_panic_outputs)
+        except Exception:
+            _LOGGER.exception("Failed to persist Argus SOS")
+
     async def async_alarm_trigger(self, code=None) -> None:
         """Trigger the alarm from an explicit SOS/manual panic action."""
         await self._require_alarm_actor_permission("sos")
@@ -2107,9 +2131,10 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
             self._ui_config.get("panic_outputs") or self._get_siren_entities()
         ))
         self._panic_active = True
+        self._panic_epoch = getattr(self, "_panic_epoch", 0) + 1
         self.async_write_ha_state()
         self.hass.async_create_task(self._async_fire_panic_activated())
-        await self._async_siren(True, self._active_panic_outputs)
+        await asyncio.gather(self._async_siren(True, self._active_panic_outputs), self._persist_panic())
         emergency_number = self._ui_config.get("emergency_number", "911")
         loc = self._ui_config.get("home_name", "Mi Casa") or "Mi Casa"
         sos_title, sos_message, call_title = _SOS_TEXT[self._language()]
@@ -2157,20 +2182,17 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
                            for user in self._ui_config.get("users", []))
         if self._code or personal_pin:
             actor_id = str(getattr(context or getattr(self, "_context", None), "user_id", None) or "default")
-            limiter = self.hass.data.setdefault(f"{DOMAIN}_pin_limiter_{self._config_entry.entry_id}", PinAttemptLimiter())
-            if limiter.is_blocked(actor_id):
-                raise HomeAssistantError("Too many failed PIN attempts; try again later")
-            if not self._validate_code(code):
-                limiter.record_failure(actor_id)
+            valid, _, _ = await self._async_check_alarm_pin(code, actor_id)
+            if not valid:
                 raise HomeAssistantError("Invalid or missing alarm PIN; stop SOS from Argus with your PIN")
-            limiter.reset(actor_id)
+        self._panic_epoch = getattr(self, "_panic_epoch", 0) + 1
         intrusion_outputs = self._get_siren_entities() if self._alarm_state == AlarmControlPanelState.TRIGGERED else ()
         outputs = [entity for entity in self._active_panic_outputs if entity not in intrusion_outputs]
         self._panic_active = False
         self._active_panic_outputs = ()
         self.async_write_ha_state()
         persistent_notification.async_dismiss(self.hass, f"argus_sos_{self._config_entry.entry_id}")
-        await self._async_siren(False, outputs)
+        await asyncio.gather(self._async_siren(False, outputs), self._persist_panic())
         await async_append_audit_log(
             self.hass, "panic_stopped", "SOS detenido",
             user=await self._get_context_user(), entry_id=self._config_entry.entry_id,

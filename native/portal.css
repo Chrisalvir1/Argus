@@ -1,0 +1,12 @@
+:root{color-scheme:dark;font:16px system-ui;background:#08131e;color:#effaff}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;background:radial-gradient(ellipse at 10% 5%,#164555,transparent 65%)}
+main{width:min(28rem,82vw);padding:clamp(16px,4vw,36px);background:#132b3cbb;box-shadow:inset 0 1px #ffffff38,0 22px 80px #0004;border:1px solid #ceeaff29;border-radius:32px}
+header{letter-spacing:.24em;font-size:.8rem;color:#7ae9d6}h1{font-size:1.65rem}
+button,input{font:inherit;border-radius:16px;box-sizing:border-box;padding:14px;width:100%;margin:6px 0;color:inherit;background:#03131d99;border:1px solid #bdeaff55}
+button{cursor:pointer;background:linear-gradient(#ffffff19,#ffffff0a);font-weight:600}
+button:enabled:hover{background:#225767}button:disabled{opacity:.55}
+[data-action=start_sos]{background:#a52e44}[data-action=disarm]{background:#136551}
+section:not([hidden]){display:grid;grid-template-columns:repeat(2,1fr);gap:0 10px}
+output{display:block;white-space:pre-line;line-height:1.6;margin:16px 0}
+summary{cursor:pointer;padding:12px 0;color:#abdfef}
+@media(prefers-reduced-motion:no-preference){button{transition:scale .16s ease}button:active{scale:.975}}

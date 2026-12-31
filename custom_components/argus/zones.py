@@ -6,6 +6,12 @@ import re
 import time
 import uuid
 
+import os
+
+_NATIVE = os.getenv("ARGUS_NATIVE_CORE") == "1"
+if _NATIVE:
+    from argus_shadow import zone_v1, bypass_v1
+
 _ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _MODES = {"disarmed", "home", "away", "night"}
 _CONDITIONS = {"open", "close", "motion", "detected"}
@@ -26,6 +32,8 @@ def condition_matches(condition: str, old_state: object, new_state: object, devi
     """Match an explicit zone trigger transition without confusing state with alarm latch."""
     old_value = str(old_state or "").strip().lower()
     new_value = str(new_state or "").strip().lower()
+    if _NATIVE:
+        return zone_v1(condition, old_value, new_value, (device_class or "").lower())
     active = new_value in _ACTIVE
     if condition == "close":
         return old_value in _ACTIVE and new_value in _CLOSED
@@ -258,6 +266,11 @@ def is_sensor_bypassed(config: dict | None, entity_id: str, now: float | None = 
         return False
     settings = (config.get("sensor_settings") or {}).get(entity_id) or {}
     in_list = entity_id in (config.get("bypassed_sensors") or config.get("bypassedSensors") or [])
+    if _NATIVE:
+        until = settings.get("bypass_until")
+        return bypass_v1(bool(in_list or settings.get("bypassed")),
+                         float(until) if isinstance(until, (int, float)) and until > 0 else 0.0,
+                         time.time() if now is None else now)
     if not in_list and not settings.get("bypassed"):
         return False
     bypass_until = settings.get("bypass_until")

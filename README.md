@@ -31,7 +31,7 @@ Objetivo de compatibilidad: Home Assistant Core 2026.12.4, verificado en laborat
 
 ## v3.10.2 en desarrollo
 
-[Notas de la candidata y pruebas de laboratorio](docs/RELEASE_NOTES_3.10.2.md). El motor Python mantiene la autoridad de la alarma. La comparación Rust y el servicio Guard son opcionales y experimentales.
+[Notas de la candidata y pruebas de laboratorio](docs/RELEASE_NOTES_3.10.2.md). La candidata incorpora reglas Rust opcionales para Home Assistant, un controlador Guard independiente en laboratorio y Motion para los controles del tablero.
 
 ## Cambios en v3.10.1
 

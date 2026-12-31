@@ -5,7 +5,11 @@ edition = "2024"
 
 [dependencies]
 argus-domain = { path = "../domain" }
+pbkdf2 = "0.13.0"
 pyo3 = { version = "0.30.1", features = ["abi3-py314"] }
+scrypt = "0.12.0"
+sha2 = "0.11.3"
+subtle = "2.6.1"
 
 [lib]
 name = "argus_shadow"

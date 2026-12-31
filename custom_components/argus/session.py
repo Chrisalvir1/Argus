@@ -39,7 +39,7 @@ class SessionManager:
         entry_id: str,
         argus_user_id: str,
         auth_method: str,
-        ttl_seconds: int = 86400,
+        ttl_seconds: int = 3600,
     ) -> ArgusSession:
         """Create or overwrite a session for a specific HA user and Argus instance."""
         session = ArgusSession(
@@ -59,7 +59,7 @@ class SessionManager:
         if not session:
             return None
             
-        if time.time() > session.expires_at:
+        if time.time() >= session.expires_at:
             self.invalidate_session(ha_user_id, entry_id)
             return None
             

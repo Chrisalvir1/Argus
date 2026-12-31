@@ -104,7 +104,7 @@ class AuditRegressions(unittest.IsolatedAsyncioTestCase):
         state = SimpleNamespace(DISARMED='disarmed', ARMING='arming')
         audit = AsyncMock()
         namespace = {'AlarmControlPanelState': state, 'DOMAIN': 'argus',
-            'PinAttemptLimiter': security.PinAttemptLimiter, 'verify_pin': lambda p,h: p == h,
+            'PinAttemptLimiter': security.PinAttemptLimiter, 'profile_active': security.profile_active,
             '_LOGGER': logging.getLogger('audit'), 'async_append_audit_log': audit,
             'HomeAssistantError': ValueError,
             'persistent_notification': SimpleNamespace(async_dismiss=Mock())}
@@ -114,11 +114,11 @@ class AuditRegressions(unittest.IsolatedAsyncioTestCase):
         panel = SimpleNamespace(hass=hass, _alarm_state='armed_away', _code='840275',
             _ui_config={'users': [], 'advanced': {'duress_pin':'918273'}},
             _config_entry=SimpleNamespace(entry_id='e'), entity_id='alarm_control_panel.argus',
-            _get_context_user=AsyncMock(return_value='ha'), _validate_code=lambda c: False,
+            _get_context_user=AsyncMock(return_value='ha'), _async_check_alarm_pin=AsyncMock(side_effect=lambda code, *_a, **_kw: (code == '918273', None, code == '918273')),
             _cancel_timers=Mock(), _async_siren=AsyncMock(), _async_sync_panels=AsyncMock(),
             async_write_ha_state=Mock(), _async_mqtt_publish=AsyncMock(),
             _async_persist_stable_state=AsyncMock(), _evaluate_automations=Mock(return_value=None),
-            _async_notify_configured=AsyncMock(), _matching_disarm_user=lambda c: None)
+            _async_notify_configured=AsyncMock())
         panel._get_siren_entities = lambda: []
         panel._advance_output_revision = Mock(return_value=1)
         panel._cycle_bypassed = set()

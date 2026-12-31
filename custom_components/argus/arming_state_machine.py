@@ -7,6 +7,12 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
+import os
+
+_NATIVE = os.getenv("ARGUS_NATIVE_CORE") == "1"
+if _NATIVE:
+    from argus_shadow import active_v1, wait_v1
+
 _ACTIVE_VALUES = frozenset({
     "on", "open", "opening", "unlocked", "active", "motion", "detected",
     "wet", "problem", "unsafe", "recording",
@@ -36,6 +42,8 @@ def unique_ids(values) -> tuple[str, ...]:
 def is_active_sensor_state(entity_id: str, state_value: object) -> bool:
     """Normalize common HA/Aqara contact, lock, and cover states."""
     value = "" if state_value is None else str(state_value).strip().lower()
+    if _NATIVE:
+        return active_v1(str(entity_id).partition(".")[0], value)
     # An unavailable or absent security sensor is an unknown condition, not a
     # closed contact. Keep the arming request waiting instead of arming blind.
     if value in _UNAVAILABLE_VALUES:
@@ -74,7 +82,9 @@ def decide_arming_wait(
     closed = tuple(entity_id for entity_id in previous if entity_id not in current_set)
     opened = tuple(entity_id for entity_id in current if entity_id not in previous_set)
 
-    if current:
+    if _NATIVE:
+        complete, reason = wait_v1(bool(current), bool(sensor_wait_started), bool(delay_elapsed))
+    elif current:
         complete = False
         reason = "blocking_sensors"
     elif sensor_wait_started:

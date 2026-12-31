@@ -1714,6 +1714,12 @@ export class ArgusPanel extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this._finishPin?.(false);
+    this._finishPin = null;
+    this._pinCallback = null;
+    const dock = this.shadowRoot?.getElementById('mode-tabs');
+    dock?.__dockWebGL?.destroy();
+    if (dock) dock.__dockWebGL = null;
     this._topbarCleanup?.();
     this._topbarCleanup = null;
     this._argusNightCleanup?.();
@@ -6137,6 +6143,8 @@ export class ArgusPanel extends HTMLElement {
         const confirmed = await this._showArgusConfirmModal(this._t('sos_confirm_title'), { focusCancel: true });
         if (!confirmed) return;
       }
+      if (this._hass?.connected === false || this._dashboard?.entries?.[idx]?.entry_id !== entry.entry_id ||
+          this._hass?.states?.[eid]?.attributes?.argus_panic_active) return;
       await this._send('argus/perform_alarm_action', { action: 'sos', entry_id: entry.entry_id });
       // SOS activation is immediate. Calling emergency services is a separate
       // optional choice presented by the React console beside the core.
@@ -6156,7 +6164,9 @@ export class ArgusPanel extends HTMLElement {
     const requiresPin = entry.pin_configured === true || entry.user_pin_configured === true;
     let pending = false;
     const stop = async (code = null) => {
-      if (pending) return false;
+      if (pending || this._hass?.connected === false ||
+          this._dashboard?.entries?.[idx]?.entry_id !== entry.entry_id ||
+          !this._hass?.states?.[entry.entity_id]?.attributes?.argus_panic_active) return false;
       pending = true;
       try {
         await this._send('argus/perform_alarm_action', { action: 'stop_sos', entry_id: entry.entry_id, ...(code ? {code} : {}) });
@@ -6169,7 +6179,7 @@ export class ArgusPanel extends HTMLElement {
         return false;
       } finally { pending = false; }
     };
-    if (requiresPin) { this._showPinModal(stop, 'sos_stop'); return false; }
+    if (requiresPin) return this._showPinModal(stop, 'sos_stop');
     return stop();
   }
 
@@ -6678,6 +6688,8 @@ export class ArgusPanel extends HTMLElement {
     if (description) description.textContent = presentation === 'disarm'
       ? (this._getCurrentLangCode() === 'es' ? 'Introduce el PIN de armado para desarmar el sistema.' : 'Enter the arming PIN to disarm the system.')
       : presentation === 'sos_stop' ? (this._getCurrentLangCode() === 'es' ? 'Introduce el PIN de armado para detener SOS. El estado de armado se conserva.' : 'Enter the alarm PIN to stop SOS. Arming state is preserved.') : this._t('pin_modal_desc');
+    this._finishPin?.(false);
+    const completion = new Promise<boolean>(resolve => { this._finishPin = resolve; });
     this._pinCallback = onConfirm;
     if (this._pinCloseTimer) {
       clearTimeout(this._pinCloseTimer);
@@ -6719,7 +6731,7 @@ export class ArgusPanel extends HTMLElement {
       m.classList.add('open');
       m.setAttribute('aria-hidden', 'false');
       inp.focus({ preventScroll: true });
-      return;
+      return completion;
     }
 
     if (isFS && fsEl) {
@@ -6769,13 +6781,18 @@ export class ArgusPanel extends HTMLElement {
         modalBox.classList.add('dial-elastic');
       });
     }
-    setTimeout(() => inp.focus(), 60);
+    setTimeout(() => { if (this._pinCallback === onConfirm) inp.focus(); }, 60);
+    return completion;
   }
 
-  _closePinModal() {
+  _closePinModal(accepted = false) {
     const m = this.shadowRoot.getElementById('pin-modal');
     if (!m || !m.classList.contains('open') || m.classList.contains('pin-closing')) return;
     const disarmPresentation = m.dataset.disarmPresentation;
+    this._finishPin?.(accepted);
+    this._finishPin = null;
+    const pinField = this.shadowRoot.getElementById('pin-input');
+    if (pinField) pinField.value = '';
     this._pinCallback = null;
     m.classList.add('pin-closing');
     this._pinCloseTimer = setTimeout(() => {
@@ -6838,7 +6855,7 @@ export class ArgusPanel extends HTMLElement {
         const success = await cb(pin);
         if (this._pinCallback !== cb) return;
         if (success !== false) {
-          this._closePinModal();
+          this._closePinModal(true);
         } else {
           const modalBox = this.shadowRoot.querySelector('#pin-modal .modal');
           if (modalBox) {
@@ -7093,7 +7110,8 @@ export class ArgusPanel extends HTMLElement {
       const hasUsers = e.user_pin_configured === true;
       let disarmPending = false;
       const doDisarm = async (pin) => {
-        if (disarmPending) return false;
+        if (disarmPending || this._hass?.connected === false ||
+            this._dashboard?.entries?.[Number(idx)]?.entry_id !== e.entry_id) return false;
         disarmPending = true;
         const pinStatus = masterPin || hasUsers ? this.shadowRoot.getElementById('pin-error') : null;
         if (pinStatus) {
@@ -7135,9 +7153,9 @@ export class ArgusPanel extends HTMLElement {
       if (masterPin || hasUsers) {
         // Keep the compact panel intact. The touch/mouse keypad is rendered
         // only after the user explicitly asks to disarm.
-        this._showPinModal(doDisarm, 'disarm');
+        return this._showPinModal(doDisarm, 'disarm');
       } else {
-        await doDisarm(null);
+        return doDisarm(null);
       }
       return;
     }

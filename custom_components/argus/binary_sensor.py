@@ -1,6 +1,9 @@
 """Home Assistant automation state for Argus arming progress."""
 from __future__ import annotations
 
+from pathlib import Path
+
+from .guard import read_guard
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
@@ -11,10 +14,14 @@ from .const import CONF_NAME, DATA_PANELS, DEFAULT_NAME, DOMAIN
 
 
 async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
-    async_add_entities([
+    entities = [
         ArgusWaitingForSensorsBinarySensor(hass, config_entry),
         ArgusArmingInProgressBinarySensor(hass, config_entry),
-    ])
+    ]
+    directory = Path(hass.config.path(".argus_guard", config_entry.entry_id))
+    if await hass.async_add_executor_job((directory / "observer.json").is_file):
+        entities.append(GuardObserver(config_entry.entry_id, directory))
+    async_add_entities(entities)
 
 
 class _ArgusRequestBinarySensor(BinarySensorEntity):
@@ -104,3 +111,30 @@ class ArgusArmingInProgressBinarySensor(_ArgusRequestBinarySensor):
     @property
     def is_on(self) -> bool:
         return self._request is not None
+
+
+class GuardObserver(BinarySensorEntity):
+    """Keep Guard separate from the native panel and expose only confirmed state."""
+
+    _attr_name = "Argus Guard"
+    _attr_device_class = BinarySensorDeviceClass.SAFETY
+    _attr_should_poll = True
+    _attr_available = False
+
+    def __init__(self, entry_id, directory):
+        self._attr_unique_id = f"{entry_id}_guard_observer"
+        self._directory = directory
+        self._revision = -1
+
+    async def async_update(self):
+        try:
+            state = await self.hass.async_add_executor_job(read_guard, self._directory)
+            if state["revision"] < self._revision:
+                raise ValueError("Guard revision moved backwards")
+        except (OSError, ValueError, TypeError, KeyError, OverflowError):
+            self._attr_available = False
+            return
+        self._revision = state["revision"]
+        self._attr_extra_state_attributes = state
+        self._attr_is_on = state["sos"] or state["triggered"] or not state["connected"]
+        self._attr_available = True

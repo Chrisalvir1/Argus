@@ -499,6 +499,7 @@ async def async_append_audit_log(
             "severity": severity if severity in {"info", "warning", "critical"} else "info",
             "metadata": copy.deepcopy(metadata or {}),
         }
+        entry_data.update(hash_version=2, prev_hash=prev_hash)
         entry_data["hash"] = compute_event_hash(entry_data, prev_hash)
         log.insert(0, entry_data)
         current["audit_log"] = log[:AUDIT_LOG_MAX]
@@ -514,6 +515,10 @@ async def async_clear_audit_log(hass: HomeAssistant, *, actor: str, entry_id: st
             "action": "audit_log_cleared", "detail": f"Historial de actividad eliminado por {actor}",
             "user": actor, "severity": "warning", "metadata": {"prior_count": count},
         }]
+        from .audit.forensics import compute_event_hash
+        entry = current["audit_log"][0]
+        entry.update(hash_version=2, prev_hash="")
+        entry["hash"] = compute_event_hash(entry)
         await _store(hass, entry_id).async_save(current)
 
 
@@ -526,6 +531,7 @@ async def async_save_alarm_runtime_state(
     hass: HomeAssistant, entry_id: str, state: str, *, source: str,
     cycle_bypassed_sensors: list[str] | None = None,
     arming: dict | None = None, manual_hold: bool = False,
+    triggered_mode: str | None = None,
 ) -> None:
     # Keep older persisted vacation states secure while exposing only the supported modes.
     if state == "armed_vacation":
@@ -533,7 +539,7 @@ async def async_save_alarm_runtime_state(
     if state == "arming":
         if not arming or arming.get("target") not in {"armed_home", "armed_away", "armed_night"}:
             return
-    elif state not in {"disarmed", "armed_home", "armed_away", "armed_night"}:
+    elif state not in {"disarmed", "armed_home", "armed_away", "armed_night", "triggered"}:
         return
     async with _storage_lock(hass):
         current = await async_load_ui_data(hass, entry_id)
@@ -542,15 +548,31 @@ async def async_save_alarm_runtime_state(
             "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
             "source": str(source)[:64],
             "manual_hold": state == "disarmed" and manual_hold,
+            "triggered_mode": triggered_mode if state == "triggered" else None,
             "arming": arming if state == "arming" else None,
             "cycle_bypassed_sensors": cycle_bypassed_sensors or [] if state != "disarmed" else [],
         }
         await _store(hass, entry_id).async_save(current)
 
 
+async def async_save_panic_state(hass: HomeAssistant, entry_id: str, active: bool, outputs: tuple) -> None:
+    # Panic is independent of the intrusion state, including during entry delay.
+    async with _storage_lock(hass):
+        current = await async_load_ui_data(hass, entry_id)
+        current.setdefault("runtime", {}).setdefault("panic", {})[entry_id] = {
+            "active": active, "outputs": list(outputs) if active else [],
+        }
+        await _store(hass, entry_id).async_save(current)
+
+
 async def async_get_alarm_runtime_state(hass: HomeAssistant, entry_id: str) -> dict:
-    state = (await async_load_ui_data(hass, entry_id)).get("runtime", {}).get("alarm_states", {}).get(entry_id, {})
-    return state if isinstance(state, dict) else {}
+    runtime = (await async_load_ui_data(hass, entry_id)).get("runtime", {})
+    state = runtime.get("alarm_states", {}).get(entry_id, {})
+    result = dict(state) if isinstance(state, dict) else {}
+    panic = runtime.get("panic", {}).get(entry_id)
+    if isinstance(panic, dict):
+        result["panic"] = panic
+    return result
 
 
 # ── Default permissions by role ─────────────────────────────────────────────

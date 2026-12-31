@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 let showPin: (...args: any[]) => void;
 let submitPin: () => Promise<void>;
-let handleAction: (index: number, action: string) => Promise<void>;
+let handleAction: (index: number, action: string) => Promise<boolean | void>;
 
 beforeAll(async () => {
   vi.stubGlobal('HTMLElement', class {});
@@ -101,4 +101,22 @@ it('resets the shared keypad and describes the alarm PIN without invoking profil
   expect((panel as any)._pinCallback).toBe(confirm);
   expect(confirm).not.toHaveBeenCalled();
   expect(input.focus).toHaveBeenCalledWith({ preventScroll: true });
+});
+
+it('keeps the slider pending until the PIN flow closes', async () => {
+  const deferred = Promise.withResolvers<boolean>();
+  const panel = {
+    _dashboard: { entries: [{ entity_id: 'alarm.a', entry_id: 'a', pin_configured: true }] },
+    _hass: { states: { 'alarm.a': { state: 'armed_home' } } },
+    _isAdmin: true,
+    _t: (key: string) => key,
+    _showPinModal: () => deferred.promise,
+  };
+  const finished = vi.fn();
+  const request = handleAction.call(panel, 0, 'disarm').then(finished);
+  await Promise.resolve();
+  expect(finished).not.toHaveBeenCalled();
+  deferred.resolve(false);
+  await request;
+  expect(finished).toHaveBeenCalledWith(false);
 });

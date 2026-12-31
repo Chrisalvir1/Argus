@@ -23,6 +23,17 @@ incidents = load_module("argus.core.incidents", COMPONENT / "core" / "incidents.
 
 
 class TestStage4Incidents(unittest.TestCase):
+    def test_bounded_retention_keeps_latest_group(self) -> None:
+        engine = incidents.IncidentEngine(retention_limit=2)
+        first = engine.process_sensor_event(incidents.IncidentEvent("binary_sensor.a", area_id="a"))
+        engine.process_sensor_event(incidents.IncidentEvent("binary_sensor.b", area_id="b"))
+        newest = engine.process_sensor_event(incidents.IncidentEvent("binary_sensor.c", area_id="c"))
+        followup = engine.process_sensor_event(incidents.IncidentEvent("binary_sensor.d", area_id="c"))
+        self.assertNotIn(first.id, engine.active_incidents)
+        self.assertEqual(followup.id, newest.id)
+        self.assertEqual(len(engine.active_incidents), 2)
+        self.assertEqual(len(engine._latest), 2)
+
     def test_life_safety_critical_priority(self) -> None:
         engine = incidents.IncidentEngine()
         evt = incidents.IncidentEvent(sensor_id="binary_sensor.smoke_detector", area_id="kitchen", device_class="smoke")

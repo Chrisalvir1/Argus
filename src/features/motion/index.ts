@@ -2,7 +2,7 @@ import type { ArgusPanelConstructor, ArgusPanelHost } from '../../core/panel';
 
 const STYLE_ID = 'argus-motion-system-v2049';
 const STATE_KEY = '__argusMotionV2049';
-const INTERACTIVE_SELECTOR = '.user-card,.liquid-btn,.mode-btn,.lang-pill,.entry-fs,.fs-btn,.file-card-btn,.pick-row,.widget-size-btn,.widget-toggle-btn,.argus-disarm-btn,[data-login-digit],#btn-submit-login-pin,#btn-cancel-login,#btn-complete-setup,#btn-claim-admin';
+const INTERACTIVE_SELECTOR = '.context-tool,.tab,.profile-choice,.modal button,.argus-widget__menu button,.argus-profile-dialog-close,.console-hud button,.user-card,.liquid-btn,.mode-btn,.lang-pill,.entry-fs,.fs-btn,.file-card-btn,.pick-row,.widget-size-btn,.widget-toggle-btn,.argus-disarm-btn,[data-login-digit],#btn-submit-login-pin,#btn-cancel-login,#btn-complete-setup,#btn-claim-admin';
 const CSS = `
 :host{--argus-motion-fast:120ms;--argus-motion-ease:cubic-bezier(.22,.8,.25,1)}
 #widget-grid,.dashboard-instances,#widget-grid>.dashboard-instances,#widget-grid>.dashboard-instances>.entry{animation:none!important;transition:none!important;opacity:1!important;transform:none!important;visibility:visible!important}
@@ -141,6 +141,11 @@ function install(state: MotionState) {
   installStyles(state.panel);
   installInteractions(state);
   installObserver(state);
+  let cancelled = false;
+  state.cleanups.add(() => { cancelled = true; });
+  void import('./surfaces').then(({ mountSurfaces }) => {
+    if (state.active && !cancelled) state.cleanups.add(mountSurfaces(state.panel));
+  }).catch(() => { /* Keep the inline fallback when an asset is unavailable. */ });
 }
 
 function cleanup(state: MotionState) {

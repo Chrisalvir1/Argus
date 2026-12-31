@@ -4,6 +4,7 @@ from __future__ import annotations
 from homeassistant.core import HomeAssistant
 from homeassistant.components import websocket_api
 
+from .security import profile_active
 from .storage import async_load_ui_data
 from .session import async_get_session_manager
 
@@ -31,7 +32,7 @@ def _require_ha_admin(connection: websocket_api.ActiveConnection) -> None:
 async def _get_argus_profile(hass: HomeAssistant, entry_id: str, argus_user_id: str) -> dict | None:
     data = await async_load_ui_data(hass, entry_id)
     for u in data.get("users", []):
-        if u.get("id") == argus_user_id:
+        if u.get("id") == argus_user_id and profile_active(u):
             return u
     return None
 

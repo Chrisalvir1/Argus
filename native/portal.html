@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Argus Guard</title><link rel="stylesheet" href="/portal.css">
+<main>
+<header>ARGUS <strong>GUARD</strong></header>
+<h1>Control independiente</h1>
+<label>Usuario<input id="name" autocomplete="username" maxlength="48"></label>
+<button data-action="status">Consultar con passkey</button>
+<output id="state" aria-live="polite"></output>
+<section hidden id="commands">
+<button data-action="home">En casa</button><button data-action="away">Ausente</button>
+<button data-action="night">Noche</button><button data-action="disarm">Desarmar</button>
+<button data-action="start_sos">Activar SOS</button><button data-action="stop_sos">Detener SOS</button>
+</section>
+<details><summary>Registrar dispositivo</summary>
+<label>Código del equipo Guard<input type="password" id="invite" autocomplete="off"></label>
+<button data-action="register">Registrar passkey</button></details>
+</main><script src="/portal.js"></script></html>

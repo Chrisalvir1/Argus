@@ -10,7 +10,10 @@ from typing import Any, Dict, List, Optional
 
 
 _compare = None
-if os.getenv("ARGUS_SHADOW_COMPARE") == "1":
+_native = os.getenv("ARGUS_NATIVE_CORE") == "1"
+if _native:
+    from argus_shadow import compare_v1 as _compare
+elif os.getenv("ARGUS_SHADOW_COMPARE") == "1":
     try:
         from argus_shadow import compare_v1 as _compare
     except ImportError:
@@ -81,12 +84,25 @@ class Incident:
 class IncidentEngine:
     """Deterministic Multi-Sensor Incident Correlator."""
 
-    def __init__(self, correlation_window_seconds: int = 60) -> None:
+    def __init__(self, correlation_window_seconds: int = 60, *, retention_limit: int = 1024) -> None:
         self.correlation_window = correlation_window_seconds
+        self.retention_limit = max(1, retention_limit)
         self.shadow_checks = 0
         self.shadow_errors = 0
         self._latest: dict[tuple[str, str | None], tuple[datetime, Incident]] = {}
         self.active_incidents: Dict[str, Incident] = {}
+        self._keys: dict[str, tuple[str, str | None]] = {}
+
+    def _retain(self, key: tuple[str, str | None], incident: Incident) -> None:
+        self.active_incidents[incident.id] = incident
+        self._keys[incident.id] = key
+        if len(self.active_incidents) > self.retention_limit:
+            oldest = next(iter(self.active_incidents))
+            self.active_incidents.pop(oldest)
+            oldest_key = self._keys.pop(oldest)
+            previous = self._latest.get(oldest_key)
+            if previous and previous[1].id == oldest:
+                del self._latest[oldest_key]
 
     def process_sensor_event(
         self, event: IncidentEvent, mode: str = "armed_away"
@@ -114,15 +130,22 @@ class IncidentEngine:
                 within = 0 <= elapsed <= self.correlation_window
                 if not critical and _compare is not None:
                     seen = any(item.sensor_id == event.sensor_id for item in incident.sensor_sequence)
-                    expected = ("duplicate" if seen else "append") if within else "new"
-                    self.shadow_checks += 1
-                    try:
-                        actual = _compare(round(elapsed * 1_000_000), self.correlation_window * 1_000_000, seen)
-                        if actual != expected:
+                    elapsed_us = round(elapsed * 1_000_000)
+                    window_us = self.correlation_window * 1_000_000
+                    if _native:
+                        decision = _compare(elapsed_us, window_us, seen)
+                        if decision == "duplicate":
+                            return incident
+                        within = decision == "append"
+                    else:
+                        self.shadow_checks += 1
+                        expected = ("duplicate" if seen else "append") if within else "new"
+                        try:
+                            if _compare(elapsed_us, window_us, seen) != expected:
+                                self.shadow_errors += 1
+                        except Exception:
+                            # Shadow comparison must not interrupt processing.
                             self.shadow_errors += 1
-                    except Exception:
-                        # A comparison failure must never prevent processing a signal.
-                        self.shadow_errors += 1
                 if not critical and within:
                     incident.add_sensor_event(event)
                     return incident
@@ -137,7 +160,7 @@ class IncidentEngine:
             severity=IncidentSeverity.CRITICAL if critical else IncidentSeverity.MEDIUM,
             confidence_score=1.0 if critical else 0.6,
         )
-        self.active_incidents[incident.id] = incident
+        self._retain(key, incident)
         # Late or malformed messages cannot rewind the current window.
         if instant is not None and (not previous or instant >= previous[0]):
             self._latest[key] = (instant, incident)

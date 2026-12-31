@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>body{background:#0e1923;color:white;font-family:system-ui}</style>
+<div id="host"></div>
+<script type="module">
+import {mountSurfaces} from '/src/features/motion/surfaces';
+const host=document.querySelector('#host');
+const root=host.attachShadow({mode:'open'});
+root.innerHTML='<div class="modal-back"><div class="modal"><button>Confirmar</button></div></div><div class="argus-connection-pill"></div><details class="argus-widget__options"><summary>Widget</summary><div class="argus-widget__menu"></div></details>';
+window.mount=()=>mountSurfaces(host);
+window.dispose=window.mount();
+window.ready=true;
+</script>

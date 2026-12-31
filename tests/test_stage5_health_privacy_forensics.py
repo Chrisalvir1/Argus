@@ -56,6 +56,15 @@ class TestStage5HealthPrivacyForensics(unittest.TestCase):
         self.assertGreater(len(report.issues), 0)
         self.assertIn("low_battery_binary_sensor.window", {issue.issue_id for issue in report.issues})
 
+    def test_metadata_survives_log_rotation(self):
+        event = dict(ts="2026-12-30", hash_version=2, prev_hash="prior", metadata={"count": 2})
+        event["hash"] = forensics.compute_event_hash(event, "prior")
+        self.assertTrue(forensics.verify_forensic_chain([event])[0])
+        event["metadata"]["count"] = 3
+        self.assertFalse(forensics.verify_forensic_chain([event])[0])
+        del event["hash"]
+        self.assertFalse(forensics.verify_forensic_chain([event])[0])
+
     def test_cryptographic_forensic_chain_tamper_detection(self) -> None:
         e1 = events.format_audit_entry("system_start", "Argus booted", "System")
         h1 = forensics.compute_event_hash(e1, "")

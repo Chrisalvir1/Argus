@@ -1,0 +1,8 @@
+cbor2==6.4.0
+cffi==2.1.1
+cryptography==51.0.1
+pyasn1==0.6.5
+pyasn1_modules==0.4.2
+pycparser==3.12
+pyOpenSSL==26.5.1
+webauthn==3.1.0

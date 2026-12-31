@@ -4,11 +4,17 @@ from __future__ import annotations
 import base64
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
 import hashlib
 import hmac
 import os
 import re
 import time
+
+if os.getenv("ARGUS_NATIVE_CORE") == "1":
+    from argus_shadow import verify_pin_v1 as _verify_native
+else:
+    _verify_native = None
 
 _PREFIX = "scrypt"
 _PIN_PATTERN = re.compile(r"^\d{4,12}$")
@@ -58,6 +64,8 @@ def verify_pin(pin: str | None, stored: str | None) -> bool:
         expected = base64.b64decode(raw_digest, validate=True)
         # Older fallback hashes were mislabeled scrypt but have a 32-byte digest.
         use_pbkdf2 = prefix == "pbkdf2_sha256" or (prefix == _PREFIX and len(expected) == 32)
+        if _verify_native is not None:
+            return _verify_native(str(pin).encode(), salt, expected, use_pbkdf2)
         if not use_pbkdf2 and hasattr(hashlib, "scrypt"):
             digest = hashlib.scrypt(
                 str(pin).encode(), salt=salt, n=2**14, r=8, p=1
@@ -159,3 +167,18 @@ class PinAttemptLimiter:
     def reset(self, key: str) -> None:
         if self._states.pop(key, None) is not None:
             self._changed()
+
+
+def profile_active(profile: dict | None) -> bool:
+    if not profile or not profile.get("enabled", True):
+        return False
+    expiry = profile.get("expiration_date")
+    if expiry in (None, ""):
+        return True
+    try:
+        deadline = datetime.fromisoformat(expiry)
+        if deadline.tzinfo is None:
+            deadline = deadline.replace(tzinfo=timezone.utc)
+        return datetime.now(timezone.utc) < deadline
+    except (TypeError, ValueError, OverflowError):
+        return False
