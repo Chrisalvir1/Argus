@@ -1,0 +1,4 @@
+[package]
+name = "argus-domain"
+version = "3.10.2"
+edition = "2024"

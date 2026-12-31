@@ -53,7 +53,7 @@ class AccessTokenManager:
         self._revocation_listeners: dict[str, set[asyncio.Event]] = {}
         self.bootstrap_plaintext_token: str | None = None
 
-    async def async_ensure_loaded(self, *, auto_bootstrap: bool = True) -> None:
+    async def async_ensure_loaded(self, *, auto_bootstrap: bool = False) -> None:
         async with self._lock:
             if self._loaded:
                 return
@@ -66,7 +66,7 @@ class AccessTokenManager:
             if auto_bootstrap and not self.list_tokens(include_revoked=False):
                 created = await self._async_generate_unlocked(
                     name="Panel Principal (Auto)",
-                    scopes=list(ALL_SCOPES),
+                    scopes=["status:read"],
                     expires_in_days=None,
                     auto_generated=True,
                 )
@@ -104,8 +104,7 @@ class AccessTokenManager:
     ) -> dict[str, Any]:
         clean_name = (name or "Panel Externo").strip()[:80] or "Panel Externo"
         if scopes is None:
-            # Keep the legacy default for clients that omit the scope list.
-            clean_scopes = list(ALL_SCOPES)
+            clean_scopes = ["status:read"]
         elif (
             not isinstance(scopes, list)
             or not scopes
@@ -118,9 +117,10 @@ class AccessTokenManager:
         plaintext = f"{TOKEN_PREFIX}{secrets.token_urlsafe(32)}"
         token_id = f"tok_{uuid.uuid4().hex[:12]}"
         created_at = _now_iso()
-        expires_at = None
-        if expires_in_days is not None and int(expires_in_days) > 0:
-            expires_at = (datetime.now(timezone.utc) + timedelta(days=int(expires_in_days))).isoformat()
+        days = 30 if expires_in_days is None else expires_in_days
+        if type(days) is not int or not 1 <= days <= 3650:
+            raise ValueError("Expiration must be an integer from 1 to 3650 days")
+        expires_at = (datetime.now(timezone.utc) + timedelta(days=days)).isoformat()
 
         record = {
             "id": token_id,
@@ -166,7 +166,7 @@ class AccessTokenManager:
                     try:
                         if datetime.fromisoformat(expires_at) <= now:
                             return None
-                    except ValueError:
+                    except (TypeError, ValueError):
                         return None
                 if required_scope and required_scope not in (item.get("scopes") or []):
                     return None
@@ -214,7 +214,7 @@ class AccessTokenManager:
         }
 
 
-async def async_get_token_manager(hass: HomeAssistant, *, auto_bootstrap: bool = True) -> AccessTokenManager:
+async def async_get_token_manager(hass: HomeAssistant, *, auto_bootstrap: bool = False) -> AccessTokenManager:
     domain_data = hass.data.setdefault(DOMAIN, {})
     manager = domain_data.get(_MANAGER_KEY)
     if manager is None:

@@ -54,6 +54,30 @@ class TestStage4Incidents(unittest.TestCase):
         self.assertEqual(inc3.confidence_score, 0.98)
         self.assertEqual(inc3.severity, incidents.IncidentSeverity.HIGH)
 
+    def test_window_starts_at_first_signal_and_includes_exact_boundary(self):
+        engine = incidents.IncidentEngine(60)
+        def signal(name, time):
+            return engine.process_sensor_event(incidents.IncidentEvent(name, "2026-12-30T" + time))
+        first = signal("door", "00:00:00Z")
+        self.assertIs(first, signal("door", "00:00:30Z"))
+        self.assertEqual(len(first.sensor_sequence), 1)
+        self.assertEqual(first.confidence_score, 0.6)
+        self.assertIs(first, signal("hall", "01:01:00+01:00"))
+        self.assertIsNot(first, signal("stairs", "00:01:00.000001Z"))
+        self.assertIsNot(first, signal("late", "00:00:00+01:00"))
+
+    def test_critical_signals_are_isolated_and_confirmation_is_preserved(self):
+        engine = incidents.IncidentEngine()
+        smoke = incidents.IncidentEvent("smoke", device_class="smoke")
+        emergency = engine.process_sensor_event(smoke)
+        self.assertIs(emergency, engine.process_sensor_event(smoke))
+        intrusion = engine.process_sensor_event(incidents.IncidentEvent("door"))
+        self.assertIsNot(intrusion, emergency)
+        engine.confirm_incident(intrusion.id, "Admin")
+        engine.process_sensor_event(incidents.IncidentEvent("motion"))
+        self.assertEqual(intrusion.confidence_score, 1.0)
+        self.assertIsNot(intrusion, engine.process_sensor_event(incidents.IncidentEvent("bad", "invalid")))
+
     def test_incident_actions(self) -> None:
         engine = incidents.IncidentEngine()
         evt = incidents.IncidentEvent(sensor_id="binary_sensor.window_study", area_id="study")

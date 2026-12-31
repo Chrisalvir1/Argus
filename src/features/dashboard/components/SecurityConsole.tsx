@@ -451,15 +451,25 @@ export function SecurityConsole({ panel, isFullscreen, onToggleFullscreen, onUnl
             <button type="button" aria-pressed={state === 'armed_night'} disabled={modesDisabled} className={`liquid-btn btn-night ${state==='armed_night'?'active':isPending && pendingTarget==='armed_night'?'mode-requested':''}`} onClick={() => bridge.handleAction(idx, 'night')}><span className="console-mode-dot" aria-hidden="true" /><span className="console-mode-label">{t('mode_night') || bi('Noche', 'Night')}</span></button>
             {(isPending || state.startsWith('armed_') || triggered) && <SlideAction
               panel={panel}
+              entryId={entry.entry_id}
+              revision={JSON.stringify([idx, state, isWaiting, pendingTarget, panicActive])}
+              disabled={!isOnline || !entry.entry_id}
               kind="disarm"
               label={isPending ? bi('Desliza para cancelar el armado', 'Slide to cancel arming') : (t('slide_disarm') || bi('Desliza para desarmar', 'Slide to disarm'))}
               touchLabel={isPending ? bi('Cancelar armado', 'Cancel arming') : (t('tap_disarm') || bi('Desarmar', 'Disarm'))}
               icon={<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>}
-              onConfirm={() => bridge.handleAction(idx, 'disarm')}
+              onConfirm={() => {
+                if (panel._dashboard?.entries?.[idx]?.entry_id !== entry.entry_id) return;
+                if (panel._hass?.states?.[entry.entity_id]?.state !== state) return;
+                return bridge.handleAction(idx, 'disarm');
+              }}
             />}
             <span className="console-nav-caption console-nav-sos">{bi('SOS / Pánico', 'SOS / Panic')}</span>
             {<SlideAction
               panel={panel}
+              entryId={entry.entry_id}
+              revision={JSON.stringify([idx, panicActive])}
+              disabled={!isOnline || !entry.entry_id}
               kind="sos"
               label={panicActive ? (t('slide_sos_stop') || 'Desliza para detener SOS') : (t('slide_sos') || 'Desliza para activar SOS')}
               touchLabel={panicActive ? (t('tap_sos_stop') || 'Detener SOS') : (t('tap_sos') || 'Activar SOS')}
@@ -468,6 +478,9 @@ export function SecurityConsole({ panel, isFullscreen, onToggleFullscreen, onUnl
                 ? <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="10"/><path d="m5 5 14 14"/></svg>
                 : <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4m0 4h.01"/></svg>}
               onConfirm={() => {
+                if (panel._dashboard?.entries?.[idx]?.entry_id !== entry.entry_id) return;
+                const live = panel._hass?.states?.[entry.entity_id];
+                if (!live || Boolean(live.attributes?.argus_panic_active) !== panicActive) return;
                 if (panicActive) return panel._stopSOS?.(idx);
                 panel._sosEntryIdx = idx;
                 return panel._triggerSOS?.();

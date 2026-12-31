@@ -2183,11 +2183,10 @@ async def ws_argus_get_access_tokens(hass, connection, msg) -> None:
     except ArgusAuthError as err:
         connection.send_error(msg["id"], err.code, err.message)
         return
-    manager = await async_get_token_manager(hass, auto_bootstrap=True)
+    manager = await async_get_token_manager(hass, auto_bootstrap=False)
     connection.send_result(msg["id"], {
         "available_scopes": list(ALL_SCOPES),
         "tokens": manager.list_tokens(include_revoked=False),
-        "bootstrap_token": manager.bootstrap_plaintext_token,
     })
 
 
@@ -2196,7 +2195,7 @@ async def ws_argus_get_access_tokens(hass, connection, msg) -> None:
     vol.Optional("entry_id"): str,
     vol.Optional("name"): str,
     vol.Optional("scopes"): list,
-    vol.Optional("expires_in_days"): vol.Any(None, int),
+    vol.Optional("expires_in_days"): vol.Any(None, vol.All(int, vol.Range(min=1, max=3650))),
 })
 @websocket_api.async_response
 async def ws_argus_generate_access_token(hass, connection, msg) -> None:
@@ -2217,6 +2216,9 @@ async def ws_argus_generate_access_token(hass, connection, msg) -> None:
         )
     except InvalidTokenScopes as err:
         connection.send_error(msg["id"], "invalid_scopes", str(err))
+        return
+    except ValueError:
+        connection.send_error(msg["id"], "invalid_expiration", "Invalid expiration")
         return
     await async_append_audit_log(
         hass,

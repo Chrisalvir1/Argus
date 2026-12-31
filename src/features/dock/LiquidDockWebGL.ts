@@ -107,9 +107,9 @@ function compileShader(gl: WebGL2RenderingContext, type: number, src: string): W
   return shader;
 }
 
-export function createLiquidDockWebGL(dock: HTMLElement): LiquidDockController | null {
+export function createLiquidDockWebGL(dock: HTMLElement, lensOnly = false): LiquidDockController | null {
   const canvas = document.createElement('canvas');
-  canvas.className = 'dock-webgl-canvas';
+  canvas.className = lensOnly ? 'slide-lens' : 'dock-webgl-canvas';
   canvas.setAttribute('aria-hidden', 'true');
   const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: false });
   if (!gl) return null;
@@ -122,7 +122,12 @@ export function createLiquidDockWebGL(dock: HTMLElement): LiquidDockController |
   gl.attachShader(program, vs);
   gl.attachShader(program, fs);
   gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+  gl.deleteShader(vs);
+  gl.deleteShader(fs);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    gl.deleteProgram(program);
+    return null;
+  }
 
   const vbo = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
@@ -147,7 +152,7 @@ export function createLiquidDockWebGL(dock: HTMLElement): LiquidDockController |
   const uDragging = gl.getUniformLocation(program, 'u_dragging');
 
   dock.prepend(canvas);
-  dock.classList.add('has-webgl-dock');
+  if (!lensOnly) dock.classList.add('has-webgl-dock');
 
   const offscreen = document.createElement('canvas');
   const ctx2d = offscreen.getContext('2d');
@@ -233,7 +238,7 @@ export function createLiquidDockWebGL(dock: HTMLElement): LiquidDockController |
     const speed = Math.min(1.8, Math.abs(dragCenterX !== null ? dragVel : vx * 0.08));
     const halfW = Math.max(24, (curW * 0.5 - 3) * (1.0 + speed * 0.14)) * dpr;
     const halfH = Math.max(18, (heightPx * 0.5 - 6) * (1.0 - speed * 0.07)) * dpr;
-    const radius = Math.min(halfW, halfH, 20 * dpr);
+    const radius = Math.min(halfW, halfH, (lensOnly ? 32 : 20) * dpr);
 
     gl.uniform2f(uRes, cw, ch);
     gl.uniform2f(uCenter, curX * dpr, (heightPx * 0.5) * dpr);
@@ -297,6 +302,7 @@ export function createLiquidDockWebGL(dock: HTMLElement): LiquidDockController |
       gl.deleteTexture(tex);
       gl.deleteBuffer(vbo);
       gl.deleteProgram(program);
+      if (lensOnly) gl.getExtension('WEBGL_lose_context')?.loseContext();
     },
   };
 }

@@ -163,7 +163,8 @@ class AccessTokenAndLogBufferTests(unittest.IsolatedAsyncioTestCase):
         hass.states.async_all.assert_not_called()
 
         generate = rest._ArgusTokensGenerateView()
-        admin = mgr.bootstrap_plaintext_token
+        self.assertIsNone(await mgr.async_verify(mgr.bootstrap_plaintext_token, "tokens:manage"))
+        admin = (await mgr.async_generate_token(scopes=["tokens:manage"]))["token"]
         token_count = len(mgr.list_tokens())
         for scopes in ([], ["unrecognized-scope"], ["status:read", "unrecognized-scope"], "status:read"):
             with self.subTest(scopes=scopes):
@@ -183,7 +184,10 @@ class AccessTokenAndLogBufferTests(unittest.IsolatedAsyncioTestCase):
         empty_body.read = AsyncMock(return_value=b"")
         default = await generate.post(empty_body)
         self.assertEqual(default.status, 201)
-        self.assertEqual(json.loads(default.text)["scopes"], list(tok_mod.ALL_SCOPES))
+        self.assertEqual(json.loads(default.text)["scopes"], ["status:read"])
+        self.assertIsNotNone(json.loads(default.text)["expires_at"])
+        for days in (0, -1, True, 3651):
+            self.assertEqual((await generate.post(request(admin, expires_in_days=days))).status, 400)
 
         issuance = await generate.post(request(admin, scopes=["status:read"]))
         self.assertEqual(issuance.status, 201)

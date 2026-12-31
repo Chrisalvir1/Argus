@@ -4,8 +4,17 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
+import os
 import uuid
 from typing import Any, Dict, List, Optional
+
+
+_compare = None
+if os.getenv("ARGUS_SHADOW_COMPARE") == "1":
+    try:
+        from argus_shadow import compare_v1 as _compare
+    except ImportError:
+        pass
 
 
 class IncidentSeverity(str, Enum):
@@ -53,16 +62,18 @@ class Incident:
     closed_reason: Optional[str] = None
 
     def add_sensor_event(self, event: IncidentEvent) -> None:
+        if any(previous.sensor_id == event.sensor_id for previous in self.sensor_sequence):
+            return
         self.sensor_sequence.append(event)
         self.updated_at = datetime.now(timezone.utc).isoformat()
         # Increase confidence score with multi-sensor sequence
         count = len(self.sensor_sequence)
         if count >= 3:
-            self.confidence_score = 0.98
+            self.confidence_score = max(self.confidence_score, 0.98)
             if self.severity == IncidentSeverity.MEDIUM:
                 self.severity = IncidentSeverity.HIGH
         elif count == 2:
-            self.confidence_score = 0.85
+            self.confidence_score = max(self.confidence_score, 0.85)
             if self.severity == IncidentSeverity.MEDIUM:
                 self.severity = IncidentSeverity.HIGH
 
@@ -72,6 +83,9 @@ class IncidentEngine:
 
     def __init__(self, correlation_window_seconds: int = 60) -> None:
         self.correlation_window = correlation_window_seconds
+        self.shadow_checks = 0
+        self.shadow_errors = 0
+        self._latest: dict[tuple[str, str | None], tuple[datetime, Incident]] = {}
         self.active_incidents: Dict[str, Incident] = {}
 
     def process_sensor_event(
@@ -80,41 +94,53 @@ class IncidentEngine:
         """Process incoming sensor signal, correlate or create new incident."""
         dev_cls = (event.device_class or "").lower()
 
-        # Life Safety / Panic: ALWAYS CRITICAL, instant priority 1.0 confidence
-        if dev_cls in LIFE_SAFETY_CLASSES or "panic" in event.sensor_id or "sos" in event.sensor_id:
-            inc_id = f"inc_{uuid.uuid4().hex[:8]}"
-            incident = Incident(
-                id=inc_id,
-                title=f"Emergencia de Seguridad ({dev_cls or 'SOS'})",
-                first_sensor=event.sensor_id,
-                sensor_sequence=[event],
-                area_id=event.area_id,
-                severity=IncidentSeverity.CRITICAL,
-                confidence_score=1.0,
-                status=IncidentStatus.OPEN,
-            )
-            self.active_incidents[inc_id] = incident
-            return incident
+        critical = dev_cls in LIFE_SAFETY_CLASSES or "panic" in event.sensor_id or "sos" in event.sensor_id
+        # An emergency must never absorb an intrusion or another emergency.
+        key = (event.area_id, event.sensor_id if critical else None)
+        previous = self._latest.get(key)
+        try:
+            instant = datetime.fromisoformat(event.timestamp)
+            if instant.tzinfo is None:
+                instant = None
+        except (ValueError, TypeError):
+            instant = None
 
-        # Look for active incident in same area within correlation window
-        for inc in self.active_incidents.values():
-            if inc.status in (IncidentStatus.OPEN, IncidentStatus.CONFIRMED) and inc.area_id == event.area_id:
-                inc.add_sensor_event(event)
-                return inc
+        if previous and instant is not None:
+            start, incident = previous
+            elapsed = (instant - start).total_seconds()
+            if incident.status in (IncidentStatus.OPEN, IncidentStatus.CONFIRMED):
+                if critical and incident.sensor_sequence[0] == event:
+                    return incident
+                within = 0 <= elapsed <= self.correlation_window
+                if not critical and _compare is not None:
+                    seen = any(item.sensor_id == event.sensor_id for item in incident.sensor_sequence)
+                    expected = ("duplicate" if seen else "append") if within else "new"
+                    self.shadow_checks += 1
+                    try:
+                        actual = _compare(round(elapsed * 1_000_000), self.correlation_window * 1_000_000, seen)
+                        if actual != expected:
+                            self.shadow_errors += 1
+                    except Exception:
+                        # A comparison failure must never prevent processing a signal.
+                        self.shadow_errors += 1
+                if not critical and within:
+                    incident.add_sensor_event(event)
+                    return incident
 
-        # Otherwise create new correlated incident
-        inc_id = f"inc_{uuid.uuid4().hex[:8]}"
         incident = Incident(
-            id=inc_id,
-            title=f"Intrusión detectada en {event.area_id}",
+            id=f"inc_{uuid.uuid4().hex}",
+            title=(f"Emergencia de Seguridad ({dev_cls or 'SOS'})" if critical
+                   else f"Intrusión detectada en {event.area_id}"),
             first_sensor=event.sensor_id,
             sensor_sequence=[event],
             area_id=event.area_id,
-            severity=IncidentSeverity.MEDIUM,
-            confidence_score=0.6,
-            status=IncidentStatus.OPEN,
+            severity=IncidentSeverity.CRITICAL if critical else IncidentSeverity.MEDIUM,
+            confidence_score=1.0 if critical else 0.6,
         )
-        self.active_incidents[inc_id] = incident
+        self.active_incidents[incident.id] = incident
+        # Late or malformed messages cannot rewind the current window.
+        if instant is not None and (not previous or instant >= previous[0]):
+            self._latest[key] = (instant, incident)
         return incident
 
     def confirm_incident(self, incident_id: str, actor: str) -> Optional[Incident]:

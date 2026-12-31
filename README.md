@@ -29,6 +29,10 @@ Objetivo de compatibilidad: Home Assistant Core 2026.12.4, verificado en laborat
 
 ---
 
+## v3.10.2 en desarrollo
+
+[Notas de la candidata y pruebas de laboratorio](docs/RELEASE_NOTES_3.10.2.md). El motor Python mantiene la autoridad de la alarma. La comparación Rust y el servicio Guard son opcionales y experimentales.
+
 ## Cambios en v3.10.1
 
 - Actualiza el runtime fijado de desarrollo y CI a Python 3.14.11, último parche estable de la rama 3.14. La instalación de la integración sigue usando Python de Home Assistant.

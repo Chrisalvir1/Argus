@@ -1,0 +1,48 @@
+<body style="background: #101825; color: white; font: 16px system-ui">
+  <div id="panel" style="width: 360px; margin: 40px"></div>
+  <script type="module">
+    import React from "react";
+    import { createRoot } from "react-dom/client";
+    import { SlideAction } from "/src/features/dashboard/components/SlideAction";
+    import { installSlideActionStyles } from "/src/features/safety/slide-action";
+    const panel = document.querySelector("#panel");
+    const root = panel.attachShadow({ mode: "open" });
+    installSlideActionStyles(panel);
+    const container = document.createElement("div");
+    root.append(container);
+    window.calls = 0;
+    const command = () => {
+      window.calls++;
+      return new Promise((resolve) => (window.finish = resolve));
+    };
+    createRoot(container).render(
+      React.createElement(SlideAction, {
+        panel,
+        entryId: "a",
+        revision: "armed",
+        kind: "disarm",
+        label: "Desliza para desarmar",
+        icon: React.createElement(
+          "svg",
+          {
+            width: 26,
+            height: 26,
+            viewBox: "0 0 24 24",
+            stroke: "white",
+            fill: "none",
+            strokeWidth: 2,
+          },
+          React.createElement("rect", {
+            x: 3,
+            y: 11,
+            width: 18,
+            height: 11,
+            rx: 2,
+          }),
+          React.createElement("path", { d: "M7 11V7a5 5 0 0 1 9.9-1" }),
+        ),
+        onConfirm: command,
+      }),
+    );
+  </script>
+</body>

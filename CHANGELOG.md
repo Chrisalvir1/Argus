@@ -1,3 +1,10 @@
+## [3.10.2] - En desarrollo
+
+- Limita la correlación de intrusiones a 60 segundos desde la primera señal. Un mismo sensor no aumenta la confianza al repetirse.
+- Aplica lectura de estado y 30 días por defecto a tokens nuevos. La lista de tokens deja de emitir credenciales.
+- Añade la lente opcional del control de desarmado y SOS con WebGL2 y Motion. El gesto se cancela si cambia el destino.
+- Añade comparación experimental PyO3 y servicio de diagnóstico Guard con mTLS. [Alcance y límites](docs/RELEASE_NOTES_3.10.2.md).
+
 ## [3.10.1] - 2026-12-31
 
 - Actualiza Python de desarrollo y CI a 3.14.11, la versión estable más reciente de la rama 3.14. Corrige la omisión del inventario de dependencias de v3.10.0.

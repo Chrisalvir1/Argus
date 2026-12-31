@@ -5293,6 +5293,8 @@ export class ArgusPanel extends HTMLElement {
     if (!section || !list) return;
     if (!this._isAdmin) {
       section.style.display = 'none';
+      box?.replaceChildren();
+      list.replaceChildren();
       return;
     }
     section.style.display = '';
@@ -5310,22 +5312,40 @@ export class ArgusPanel extends HTMLElement {
       box.style.display = 'block';
       box.innerHTML = `<div style="font-weight:700;margin-bottom:4px">${this._escapeHtml(label)}</div>`
         + `<code style="display:block;padding:6px 8px;border-radius:8px;background:rgba(0,0,0,0.35);margin-bottom:6px">${this._escapeHtml(raw)}</code>`
-        + `<button type="button" class="ghost" data-copy-token="${this._escapeHtml(raw)}" style="padding:4px 10px;font-size:11px">${isEn ? '📋 Copy' : '📋 Copiar'}</button>`;
+        + `<button type="button" class="ghost" data-copy-token style="padding:4px 10px;font-size:11px">${isEn ? '📋 Copy' : '📋 Copiar'}</button>`;
       box.querySelector('[data-copy-token]')?.addEventListener('click', () => {
         navigator.clipboard?.writeText(raw).catch(() => {});
       });
     };
 
     if (btn && !btn.dataset.bound) {
+      const field = document.createElement('fieldset');
+      const legend = document.createElement('legend');
+      legend.textContent = isEn ? 'Permissions · expires in 30 days' : 'Permisos · vence en 30 días';
+      field.append(legend);
+      for (const scope of ['status:read', 'control', 'logs:read', 'sensors:write', 'config:write', 'tokens:manage']) {
+        const label = document.createElement('label');
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.value = scope;
+        input.checked = scope === 'status:read';
+        label.append(input, scope);
+        field.append(label);
+      }
+      btn.parentElement?.before(field);
       btn.dataset.bound = '1';
       btn.addEventListener('click', async () => {
         btn.disabled = true;
         try {
+          const scopes = Array.from(field.querySelectorAll<HTMLInputElement>('input:checked'), el => el.value);
           const created = await this._send('argus/generate_access_token', {
+            scopes,
+            expires_in_days: 30,
             entry_id: this._zoneEntryId(),
             name: nameInput?.value?.trim() || (isEn ? 'External Panel' : 'Panel Externo'),
           });
           if (created?.token) {
+            field.querySelectorAll<HTMLInputElement>('input').forEach(el => { el.checked = el.value === 'status:read'; });
             showToken(created.token, isEn ? 'New Access Token (save it now):' : 'Nuevo Access Token generado (guárdalo ahora):');
           }
           if (nameInput) nameInput.value = '';
@@ -5343,9 +5363,6 @@ export class ArgusPanel extends HTMLElement {
 
     try {
       const res = await this._send('argus/get_access_tokens', { entry_id: this._zoneEntryId() });
-      if (res?.bootstrap_token) {
-        showToken(res.bootstrap_token, isEn ? 'Initial auto-generated token:' : 'Access Token inicial autogenerado:');
-      }
       const tokens = Array.isArray(res?.tokens) ? res.tokens : [];
       if (!tokens.length) {
         list.innerHTML = `<div class="small" style="opacity:.7">${isEn ? 'No active tokens.' : 'No hay tokens activos.'}</div>`;
@@ -6759,6 +6776,7 @@ export class ArgusPanel extends HTMLElement {
     const m = this.shadowRoot.getElementById('pin-modal');
     if (!m || !m.classList.contains('open') || m.classList.contains('pin-closing')) return;
     const disarmPresentation = m.dataset.disarmPresentation;
+    this._pinCallback = null;
     m.classList.add('pin-closing');
     this._pinCloseTimer = setTimeout(() => {
       m.classList.remove('open', 'pin-closing');
@@ -6818,6 +6836,7 @@ export class ArgusPanel extends HTMLElement {
     if (cb) {
       try {
         const success = await cb(pin);
+        if (this._pinCallback !== cb) return;
         if (success !== false) {
           this._closePinModal();
         } else {
@@ -7081,7 +7100,6 @@ export class ArgusPanel extends HTMLElement {
           this._disarmPinPending = true;
           pinStatus.textContent = 'Validando PIN…';
         }
-        if (!masterPin && !hasUsers) this._setOptimisticAlarmState(e.entity_id, 'disarmed');
         try {
           const result = await this._send('argus/perform_alarm_action', {
             action: 'disarm',

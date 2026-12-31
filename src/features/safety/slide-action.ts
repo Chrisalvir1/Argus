@@ -167,6 +167,18 @@ function injectStyles(panel) {
   -webkit-backdrop-filter: blur(20px) saturate(190%);
   transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease;
 }
+.argus-slide-lens {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  overflow: hidden;
+  opacity: .68;
+}
+.argus-slide-lens canvas { display: block; width: 100%; height: 100%; }
+.argus-sta-thumb > svg { position: relative; }
+:host(.argus-contrast-high) .argus-slide-lens,
+:host(.argus-perf-essential) .argus-slide-lens { display: none; }
 .argus-sta-thumb:active { cursor: grabbing; }
 
 /* While dragging, the thumb must follow the pointer on the current frame.

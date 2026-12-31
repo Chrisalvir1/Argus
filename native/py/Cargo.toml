@@ -1,0 +1,12 @@
+[package]
+name = "argus-shadow"
+version = "3.10.2"
+edition = "2024"
+
+[dependencies]
+argus-domain = { path = "../domain" }
+pyo3 = { version = "0.30.1", features = ["abi3-py314"] }
+
+[lib]
+name = "argus_shadow"
+crate-type = ["cdylib"]

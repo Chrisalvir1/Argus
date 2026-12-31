@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { slideReachedEnd, slideTranslation } from './SlideAction';
+import { runSlideCommand, slideReachedEnd, slideTranslation } from './SlideAction';
 import { MODE_PALETTE } from './mode-palette';
 
 describe('Argus slide action geometry', () => {
@@ -26,4 +26,19 @@ describe('Argus mode palette', () => {
     expect(MODE_PALETTE.home.css).toBe('#ffad55');
     expect(MODE_PALETTE.home.three).toBe(0xffad55);
   });
+});
+
+it('shares pending requests across remounts and unlocks after rejection', async () => {
+  const panel = {};
+  let calls = 0;
+  const pending = Promise.withResolvers<boolean>();
+  const send = () => { calls++; return pending.promise; };
+  const first = runSlideCommand(panel, 'a', 'sos', send);
+  const duplicate = runSlideCommand(panel, 'a', 'sos', send);
+  await runSlideCommand(panel, 'b', 'sos', () => { calls++; });
+  expect(calls).toBe(2);
+  pending.reject(new Error('offline'));
+  const outcomes = await Promise.allSettled([first, duplicate]);
+  expect(outcomes.map(value => value.status)).toEqual(['rejected', 'rejected']);
+  expect(await runSlideCommand(panel, 'a', 'sos', () => true)).toBe(true);
 });

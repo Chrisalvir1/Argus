@@ -289,8 +289,8 @@ class _ArgusTokensGenerateView(HomeAssistantView):
         if "scopes" in body and body["scopes"] is None:
             return self.json_message("Scopes must be a non-empty list of known scopes", status_code=400)
         expiration = body.get("expires_in_days")
-        if expiration is not None and (type(expiration) is not int or not 0 <= expiration <= 3650):
-            return self.json_message("Expiration must be an integer from 0 to 3650 days", status_code=400)
+        if expiration is not None and (type(expiration) is not int or not 1 <= expiration <= 3650):
+            return self.json_message("Expiration must be an integer from 1 to 3650 days", status_code=400)
         manager = await async_get_token_manager(hass, auto_bootstrap=False)
         try:
             created = await manager.async_generate_token(
