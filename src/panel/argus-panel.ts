@@ -1174,7 +1174,6 @@ export class ArgusPanel extends HTMLElement {
     this._updateHeroProfileDisplay();
     this._updateHeroClock?.();
     if (this._instanceSignatures) this._instanceSignatures.clear();
-    this._renderEntries();
     this._renderModeTabs();
     this._renderModeView(); this._renderEntries(); this.dispatchEvent(new CustomEvent("argus-state-update"));
     this._renderActivityLog();
@@ -2070,12 +2069,14 @@ export class ArgusPanel extends HTMLElement {
   }
 
   async _loadActivityTimeline(entryId = null) {
-    if (!this._ui) return;
+    const ui = this._ui;
+    if (!ui) return;
     try {
       const eid = entryId || this._dashboard?.entry_id || this._dashboard?.entries?.[0]?.entry_id;
       const payload: any = { limit: 100 };
       if (eid) payload.entry_id = eid;
       const response = await this._send('argus/get_forensic_timeline', payload);
+      if (!this.isConnected || this._ui !== ui) return;
       const timeline = Array.isArray(response?.timeline)
         ? response.timeline.filter(entry => entry && typeof entry === 'object' && !Array.isArray(entry))
         : [];
@@ -2084,6 +2085,7 @@ export class ArgusPanel extends HTMLElement {
       this._ui.audit_log = timeline;
       this._renderActivityLog();
     } catch (err: any) {
+      if (!this.isConnected || this._ui !== ui) return;
       // A profile without view_history may continue using the dashboard.
       // Preserve any audit data already present instead of erasing it.
       console.warn('Argus activity timeline unavailable:', err);
@@ -2595,20 +2597,8 @@ export class ArgusPanel extends HTMLElement {
     this._homeName = dashboard.ui?.home_name || '';
     this._emergencyNumber = dashboard.ui?.emergency_number || '911';
     this._loadState = 'dashboard';
-    const readyWrap = this.shadowRoot.querySelector('.wrap') as HTMLElement | null;
-    if (readyWrap) {
-      readyWrap.style.removeProperty('display');
-      readyWrap.classList.add('wrap-ready');
-    }
-    this._hideInitialCurtain();
     this._currentProfile = dashboard.current_profile || null;
     this._initContrastMode();
-    const bootstrapOverlay = this.shadowRoot.getElementById('bootstrap-overlay');
-    if (bootstrapOverlay) {
-      bootstrapOverlay.style.display = 'none';
-      bootstrapOverlay.innerHTML = '';
-    }
-    await this._loadActivityTimeline(dashboard.entry_id);
     this._panicOutputs = dashboard.ui?.panic_outputs || [];
     const myProfile = this._users.find(u => u.id === this._currentProfile?.id) || {};
     this._backgroundMode = myProfile.background_mode || dashboard.ui?.background_mode || 'weather';
@@ -2695,12 +2685,11 @@ export class ArgusPanel extends HTMLElement {
     }
 
     if (this._isAdmin) {
-      try {
-        const haUsersResp = await this._send('argus/get_ha_users');
-        this._haUsersList = haUsersResp?.ha_users || [];
-      } catch (e) {
-        console.warn('Could not fetch HA users:', e);
-      }
+      void this._send('argus/get_ha_users').then(result => {
+        if (!this.isConnected || this._dashboard !== dashboard) return;
+        this._haUsersList = result?.ha_users || [];
+        this._renderUsers();
+      }).catch(error => console.warn('Could not fetch HA users:', error));
     }
 
     // Show current PIN toggle & validation required
@@ -2718,22 +2707,22 @@ export class ArgusPanel extends HTMLElement {
     const pinForgot = this.shadowRoot.getElementById('pin-forgot-link');
     if (pinForgot) pinForgot.style.display = pinConfigured ? 'inline' : 'none';
 
-    // Each section is independent. A bad legacy value in one must not leave
-    // the rest of the dashboard as an empty template skeleton.
-    [
-      ['instances', () => this._renderEntries()],
-      ['activity log', () => this._renderActivityLog()],
-      ['mode tabs', () => this._renderModeTabs()],
-      ['mode view', () => this._renderModeView()],
-      ['automations', () => this._renderAutomations()],
-      ['notifications', () => this._renderNotifications()],
-      ['users', () => this._renderUsers()],
-    ].forEach(([name, render]) => {
-      try { render(); }
-      catch (err) { console.error(`Argus ${name} render failed:`, err); }
-    });
     this._loadUploadedFiles();
     await this._refreshLocalizedUi();
+
+    const readyWrap = this.shadowRoot.querySelector('.wrap') as HTMLElement | null;
+    if (readyWrap) {
+      readyWrap.style.removeProperty('display');
+      readyWrap.classList.add('wrap-ready');
+    }
+    this._hideInitialCurtain();
+    const bootstrapOverlay = this.shadowRoot.getElementById('bootstrap-overlay');
+    if (bootstrapOverlay) {
+      bootstrapOverlay.style.display = 'none';
+      bootstrapOverlay.innerHTML = '';
+    }
+
+    void this._loadActivityTimeline(dashboard.entry_id);
 
     // Retry loading if integration is reloading and has no active entity_id yet
     const hasEntries = dashboard.entries && dashboard.entries.length > 0;
@@ -6928,7 +6917,7 @@ export class ArgusPanel extends HTMLElement {
       const facts = this._deviceFacts(id, stateObj, true);
       return `<div class="sel-right-item">
         <div style="min-width:0">
-          <div class="sel-right-name">${this._escapeHtml(stateObj?.attributes?.friendly_name || id)}</div>
+          <div class="sel-right-name">${this._escapeHtml((this._available || []).find(item => item.entity_id === id)?.device_name || stateObj?.attributes?.friendly_name || id)}</div>
           <div class="sel-right-facts">${facts.map(f => `<span class="device-fact ${f.className}">${this._escapeHtml(f.text)}</span>`).join('')}</div>
         </div>
         <button class="ghost" style="padding:3px 8px;font-size:11px;flex-shrink:0;margin-left:6px" data-rm="${this._escapeHtml(id)}">✕</button>
@@ -6977,14 +6966,17 @@ export class ArgusPanel extends HTMLElement {
     if (rebuildList) {
       const q = (this.shadowRoot.getElementById('selector-search')?.value || '').toLowerCase().trim();
       const items = [...new Map((this._available || []).map(x => [x.entity_id, x])).values()].filter(x => {
+        const selected = this._selected.includes(x.entity_id);
+        const state = this._hass?.states?.[x.entity_id]?.state ?? x.state;
+        if (!selected && (['unavailable', 'unknown'].includes(state) || x.entity_category === 'diagnostic')) return false;
         if (this._selectorTarget === 'external_panel') return x.domain === 'alarm_control_panel';
         if (this._selectorTarget === 'siren' || this._selectorTarget === 'alarm_device' || this._selectorTarget === 'panic') return isAlarmOutput(x.entity_id, (this._dashboard?.entries || []).map(entry => entry.entity_id));
         return isSecurityModeEntity(x) || this._selected.includes(x.entity_id);
-      }).filter(x => !q || [x.entity_id, x.name, x.area, x.entity_id.split('.')[1]].filter(Boolean).join(' ').toLowerCase().includes(q));
+      }).filter(x => !q || [x.entity_id, x.name, x.device_name, x.area, x.entity_id.split('.')[1]].filter(Boolean).join(' ').toLowerCase().includes(q));
 
       const groups = new Map<string, any[]>();
       items.forEach(x => {
-        const key = String(x.name || x.entity_id).trim();
+        const key = String(x.device_id || x.entity_id);
         groups.set(key, [...(groups.get(key) || []), x]);
       });
       const isEnGroup = this._getCurrentLangCode() === 'en';
@@ -7012,15 +7004,15 @@ export class ArgusPanel extends HTMLElement {
         return `<label class="pick-row">
           <input type="checkbox" data-entity="${this._escapeHtml(x.entity_id)}" ${this._selected.includes(x.entity_id) ? 'checked' : ''}>
           <div>
-            <div class="pick-row-name">${this._escapeHtml(x.name || x.entity_id)} · ${this._escapeHtml(classLabel(x))}</div>
-            <div class="pick-row-meta">${this._escapeHtml(x.entity_id)}${x.area ? ' · '+this._escapeHtml(x.area) : ''}</div>
+            <div class="pick-row-name">${this._escapeHtml(x.device_name || x.name || x.entity_id)} · ${this._escapeHtml(classLabel(x))}</div>
+            <div class="pick-row-meta">${this._escapeHtml(x.name || x.entity_id)}${x.area ? ' · '+this._escapeHtml(x.area) : ''}</div>
             <div class="device-facts">${facts.map(f => `<span class="device-fact ${f.className}">${this._escapeHtml(f.text)}</span>`).join('')}</div>
           </div>
         </label>`;
       };
-      list.innerHTML = [...groups.entries()].map(([name, entries]) => entries.length === 1
+      list.innerHTML = [...groups.values()].map(entries => entries.length === 1
         ? renderItem(entries[0])
-        : `<details class="mode-section-card" style="padding:12px"><summary>${this._escapeHtml(name)} · ${entries.length} ${isEnGroup ? 'available features' : 'funciones disponibles'}</summary>${entries.map(renderItem).join('')}</details>`
+        : `<details class="mode-section-card" style="padding:12px"><summary>${this._escapeHtml(entries[0].device_name || entries[0].name || entries[0].entity_id)} · ${entries.length} ${isEnGroup ? 'available features' : 'funciones disponibles'}</summary>${entries.map(renderItem).join('')}</details>`
       ).join('') || `<div class="small" style="padding:10px">${this._t('no_results')}</div>`;
     }
 

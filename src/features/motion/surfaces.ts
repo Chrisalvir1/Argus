@@ -2,7 +2,7 @@ import type { ArgusPanelHost } from '../../core/panel';
 
 const surfaces = [
   '.modal-back.open > .modal', '.lang-modal-back.open > .lang-modal-card',
-  '.walk-test-modal-back.open > .walk-test-modal-card', '[role="dialog"]:not([hidden])',
+  '.walk-test-modal-back.open > .walk-test-modal-card', '[role="dialog"]:not([hidden]):not(#profile-dropdown)',
   '.argus-widget__options[open] > .argus-widget__menu',
   '.context-verification-dialog:not([hidden])', '.argus-dashboard__visibility',
   '.user-card', '.argus-liquid-dock .tab.active', '.console-hud', '.context-call',

@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { flushSync } from 'react-dom';
+import { animate, motionValue } from 'motion';
 
 type Phase = 'closed' | 'opening' | 'open' | 'closing';
 
@@ -36,21 +37,15 @@ const STYLES = `
 .argus-profile-dialog-layer.is-closed{display:none!important;visibility:hidden;pointer-events:none}
 .argus-profile-dialog-layer.is-opening,.argus-profile-dialog-layer.is-open{pointer-events:auto}
 .argus-profile-dialog-layer.is-closed #profile-dropdown{opacity:0!important;transform:scale(.06)!important;pointer-events:none!important}
-.argus-profile-dialog-layer.is-opening #profile-dropdown{animation:argusProfileElasticIn 460ms cubic-bezier(.22,1.35,.36,1) both!important;will-change:transform,opacity;backface-visibility:hidden;pointer-events:auto!important}
-.argus-profile-dialog-layer.is-open #profile-dropdown{opacity:1!important;transform:none!important;pointer-events:auto!important}
-.argus-profile-dialog-layer.is-closing #profile-dropdown{animation:argusProfileBounceOut 460ms cubic-bezier(.34,1.2,.55,1) both!important;will-change:transform,opacity;backface-visibility:hidden;pointer-events:none!important}
-.argus-profile-dialog-layer.is-opening::before{animation:argusProfileBackdropIn 460ms ease-out both;will-change:opacity}
-.argus-profile-dialog-layer.is-closing::before{animation:argusProfileBackdropOut 460ms ease-in both}
+.argus-profile-dialog-layer.is-opening #profile-dropdown{will-change:transform,opacity;pointer-events:auto!important}
+.argus-profile-dialog-layer.is-open #profile-dropdown{pointer-events:auto!important}
+.argus-profile-dialog-layer.is-closing #profile-dropdown{will-change:transform,opacity;pointer-events:none!important}
 .argus-profile-dialog-close{position:absolute;top:10px;right:10px;z-index:2;display:grid!important;place-items:center!important;box-sizing:border-box!important;width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important;padding:0!important;border:1px solid rgba(255,255,255,.2)!important;border-radius:50%!important;background:rgba(255,255,255,.1)!important;color:#fff!important;line-height:0!important;font-size:0!important;cursor:pointer;touch-action:manipulation}
 .argus-profile-dialog-close svg{display:block;width:14px;height:14px;overflow:visible}
-@keyframes argusProfileElasticIn{0%{opacity:0;transform:scale(.08)}58%{opacity:1;transform:scale(1.035)}78%{transform:scale(.99)}100%{opacity:1;transform:scale(1)}}
-@keyframes argusProfileBounceOut{0%{opacity:1;transform:scale(1)}22%{opacity:1;transform:scale(1.018)}65%{opacity:.25;transform:scale(.38)}85%,100%{opacity:0;transform:scale(.06)}}
-@keyframes argusProfileBackdropIn{0%{opacity:0}100%{opacity:1}}
-@keyframes argusProfileBackdropOut{0%{opacity:1}100%{opacity:0}}
 @media(max-width:600px),(max-width:900px) and (orientation:portrait){
  .argus-profile-dialog-layer{position:fixed;inset:0;display:grid;place-items:center;box-sizing:border-box;width:auto;max-width:none;padding:max(16px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));isolation:isolate}
  .argus-profile-dialog-layer.is-opening,.argus-profile-dialog-layer.is-open{pointer-events:auto}
- .argus-profile-dialog-layer::before{content:"";position:absolute;inset:0;z-index:-1;background:rgba(2,6,14,.65)}
+ .argus-profile-dialog-layer::before{content:"";position:absolute;inset:0;z-index:-1;background:rgba(2,6,14,.65);opacity:var(--profile-backdrop-opacity,0)}
  #profile-dropdown.argus-profile-settings{width:min(340px,100%)!important;max-width:100%!important;max-height:min(88vh,900px)!important;max-height:min(88dvh,900px)!important;padding:16px!important;border-radius:24px!important}
 }
 @media(prefers-reduced-motion:reduce){.argus-profile-dialog-layer #profile-dropdown{animation:none!important;transition:none!important}.argus-profile-dialog-layer.is-closed #profile-dropdown{transform:none!important}}
@@ -125,7 +120,7 @@ function installStyles(shadow: ShadowRoot): void {
   style.textContent = STYLES;
 }
 
-function DialogView({ html, phase, onClose, onClosed, top, right }: { html: string; phase: Phase; onClose: () => void; onClosed: () => void; top: number; right: number }) {
+function DialogView({ html, phase, onClose, onOpened, onClosed, top, right }: { html: string; phase: Phase; onClose: () => void; onOpened: () => void; onClosed: () => void; top: number; right: number }) {
   const mobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 600px), (max-width: 900px) and (orientation: portrait)').matches;
   const dialogRef = React.useRef<HTMLDivElement>(null);
   const settings = React.useMemo(() => renderSettingsMarkup(html), [html]);
@@ -146,6 +141,42 @@ function DialogView({ html, phase, onClose, onClosed, top, right }: { html: stri
     dialog.style.setProperty('--profile-origin-x', `${triggerRect.left + triggerRect.width / 2 - layerRect.left - dialog.offsetLeft}px`);
     dialog.style.setProperty('--profile-origin-y', `${triggerRect.top + triggerRect.height / 2 - layerRect.top - dialog.offsetTop}px`);
   }, [phase, top, right]);
+  const progress = React.useMemo(() => motionValue(0), []);
+  const savedVelocity = React.useRef(0);
+  React.useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const apply = (value: number) => {
+      const scale = 0.88 + 0.12 * value;
+      dialog.style.transform = value === 1 ? 'none' : `scale(${scale})`;
+      dialog.style.opacity = String(Math.max(0, Math.min(1, value * 1.35)));
+      dialog.parentElement?.style.setProperty('--profile-backdrop-opacity', String(Math.max(0, Math.min(1, value))));
+    };
+    if (phase === 'closed' || phase === 'open') {
+      progress.jump(phase === 'open' ? 1 : 0);
+      savedVelocity.current = 0;
+      apply(progress.get());
+      return;
+    }
+    const opening = phase === 'opening';
+    apply(progress.get());
+    const unsubscribe = progress.on('change', apply);
+    const spring = animate(progress, opening ? 1 : 0, {
+      type: 'spring',
+      stiffness: 230,
+      damping: opening ? 15 : 19,
+      velocity: savedVelocity.current,
+      restDelta: 0.003,
+      restSpeed: 0.025,
+      onComplete: opening ? onOpened : onClosed,
+    });
+    return () => {
+      savedVelocity.current = progress.getVelocity();
+      unsubscribe();
+      spring.stop();
+    };
+  }, [phase, progress, onOpened, onClosed]);
+
   const layerClass = `argus-profile-dialog-layer is-${phase}`;
   return <div
     className={layerClass}
@@ -174,9 +205,6 @@ function DialogView({ html, phase, onClose, onClosed, top, right }: { html: stri
       aria-label={(window as any)._argusLang === 'en' ? 'Profile settings' : 'Ajustes del perfil'}
       aria-hidden={phase === 'closed' ? 'true' : undefined}
       tabIndex={-1}
-      onAnimationEnd={event => {
-        if (event.target === event.currentTarget && phase === 'closing') onClosed();
-      }}
     >
       <button type="button" className="argus-profile-dialog-close" aria-label={(window as any)._argusLang === 'en' ? 'Close settings' : 'Cerrar ajustes'} onClick={onClose}>
         <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3 3 10 10M13 3 3 13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
@@ -207,7 +235,6 @@ export function mountProfileDialog(source: HTMLElement): ProfileDialogController
   shadow.appendChild(host);
   const root: Root = createRoot(host);
   let phase: Phase = 'closed';
-  let timer: number | undefined;
   let disposed = false;
   let element: HTMLElement | null = null;
   let positionFrame = 0;
@@ -230,7 +257,7 @@ export function mountProfileDialog(source: HTMLElement): ProfileDialogController
       else if (!host.matches(':popover-open')) host.showPopover();
     }
     const { top, right } = position();
-    const view = <DialogView html={html} phase={phase} top={top} right={right} onClose={() => controller.close()} onClosed={finishClose} />;
+    const view = <DialogView html={html} phase={phase} top={top} right={right} onClose={() => controller.close()} onOpened={finishOpen} onClosed={finishClose} />;
     // The first mount must expose the preserved control IDs to the HA bridge.
     // Subsequent changes can be batched by React instead of blocking a frame.
     if (!element) flushSync(() => root.render(view));
@@ -247,9 +274,9 @@ export function mountProfileDialog(source: HTMLElement): ProfileDialogController
     if (positionFrame) return;
     positionFrame = window.requestAnimationFrame(() => { positionFrame = 0; render(phase); });
   };
+  const finishOpen = () => { if (phase === 'opening') render('open'); };
   const finishClose = () => {
     if (phase !== 'closing') return;
-    window.clearTimeout(timer);
     render('closed');
     const trigger = getTrigger();
     const active = shadow.activeElement;
@@ -261,27 +288,22 @@ export function mountProfileDialog(source: HTMLElement): ProfileDialogController
     isOpen: () => phase === 'opening' || phase === 'open',
     open: () => {
       if (disposed || phase === 'open' || phase === 'opening') return;
-      window.clearTimeout(timer);
-      window.cancelAnimationFrame(positionFrame);
+        window.cancelAnimationFrame(positionFrame);
       positionFrame = 0;
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { render('open'); return; }
       render('opening');
-      timer = window.setTimeout(() => render('open'), 520);
     },
     close: () => {
       if (disposed || phase === 'closed' || phase === 'closing') return;
-      window.clearTimeout(timer);
-      window.cancelAnimationFrame(positionFrame); positionFrame = 0;
+        window.cancelAnimationFrame(positionFrame); positionFrame = 0;
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { render('closed'); getTrigger()?.focus({ preventScroll: true }); return; }
       render('closing');
-      timer = window.setTimeout(finishClose, 560);
     },
     toggle: () => controller.isOpen() ? controller.close() : controller.open(),
     dispose: () => {
       if (disposed) return;
       disposed = true;
-      window.clearTimeout(timer);
-      window.cancelAnimationFrame(positionFrame);
+        window.cancelAnimationFrame(positionFrame);
       window.removeEventListener('resize', reposition);
       window.removeEventListener('scroll', reposition, true);
       getTrigger()?.setAttribute('aria-expanded', 'false');

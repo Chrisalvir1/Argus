@@ -2918,3 +2918,11 @@
 :host(.argus-lovelace-card) #argus-topbar-sentinel {
   display: none !important;
 }
+
+/* Keep access actions readable over translucent user cards. */
+:is(button[data-user-edit],button[data-user-pin],button[data-user-perms],
+button[data-user-role-toggle],button[data-arming-pin]) {
+  color:#f5f9ff!important;
+  background:#21384f!important;
+  border:1px solid #58728c!important;
+}

@@ -25,6 +25,7 @@ export function SecurityEmblem3D(props: EmblemProps & { fallback: React.ReactNod
   const latest = useRef(props);
   latest.current = props;
   const [failed, setFailed] = useState(false);
+  const [ready, setReady] = useState(false);
   const wakeFrame = useRef<() => void>(() => {});
   useEffect(() => { wakeFrame.current(); }, [props.state, props.pulse, props.pulseKey, props.zones]);
   // One crystal per active zone, retaining the approved open-sector shape.
@@ -33,6 +34,8 @@ export function SecurityEmblem3D(props: EmblemProps & { fallback: React.ReactNod
     const el = container.current;
     if (!el) return;
     setFailed(false);
+    setReady(false);
+    let firstFrame = true;
     const device = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
     const qualityLimit = deviceQualityLimit({ cores: device.hardwareConcurrency, memoryGB: device.deviceMemory, saveData: device.connection?.saveData });
     let renderer: THREE.WebGLRenderer;
@@ -56,6 +59,7 @@ export function SecurityEmblem3D(props: EmblemProps & { fallback: React.ReactNod
     entry?.querySelectorAll('canvas.console-emblem-canvas').forEach(canvas => canvas.remove());
     renderer.domElement.className = 'console-emblem-canvas';
     renderer.domElement.setAttribute('aria-hidden', 'true');
+    renderer.domElement.style.visibility = 'hidden';
     surface.appendChild(renderer.domElement);
     // Project vector text with the WebGL camera, independently of its pixel budget.
     const svgNS = 'http://www.w3.org/2000/svg';
@@ -556,6 +560,11 @@ export function SecurityEmblem3D(props: EmblemProps & { fallback: React.ReactNod
         wave.scale.set(radius, radius, Math.max(.28, 1 - progress * .72));
       });
       renderer.render(scene, camera);
+      if (firstFrame && emblemDiameter > 0) {
+        firstFrame = false;
+        renderer.domElement.style.visibility = '';
+        setReady(true);
+      }
       for (const { object, group, width: labelWidth } of inscriptions) {
         object.localToWorld(labelCenter.set(0, 0, 0)).project(camera);
         object.localToWorld(labelRight.set(labelWidth / 2, 0, 0)).project(camera);
@@ -655,6 +664,7 @@ export function SecurityEmblem3D(props: EmblemProps & { fallback: React.ReactNod
     };
   }, [props.variant, zoneCount, props.zonesEnabled]);
   return <div className="console-emblem-3d" role="img" aria-label={[props.label, ...(props.zones || []).map(zone => `Zona ${zone.number}: ${zone.area?.trim() || 'Sin área'}`)].join('. ')} data-variant={props.variant || 'core'}>
-    {failed ? props.fallback : <div ref={container} className="console-emblem-canvas-host" aria-hidden="true" />}
+    {(failed || !ready) && props.fallback}
+    {!failed && <div ref={container} className="console-emblem-canvas-host" aria-hidden="true" />}
   </div>;
 }

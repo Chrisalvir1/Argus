@@ -147,13 +147,9 @@ def _serialize_available_entities(hass: HomeAssistant) -> list[dict]:
         if entry and entry.disabled_by:
             continue
 
-        area_id = entry.area_id if entry else None
-        if not area_id and entry and entry.device_id:
-            from homeassistant.helpers import device_registry as dr
-            dev_reg = dr.async_get(hass)
-            dev = dev_reg.async_get(entry.device_id)
-            if dev:
-                area_id = dev.area_id
+        device = dr.async_get(hass).async_get(entry.device_id) if entry and entry.device_id else None
+        area_id = (entry.area_id if entry else None) or (device.area_id if device else None)
+        device_name = (device.name_by_user or device.name) if device else None
 
         area_name = None
         if area_id:
@@ -164,6 +160,7 @@ def _serialize_available_entities(hass: HomeAssistant) -> list[dict]:
         entities.append({
             "entity_id": state.entity_id,
             "name": state.attributes.get("friendly_name") or state.entity_id,
+            "device_name": device_name,
             "domain": domain,
             "device_class": state.attributes.get("device_class"),
             "entity_category": str(entry.entity_category) if entry and entry.entity_category else None,

@@ -11,15 +11,16 @@ Alarma residencial local para Home Assistant con modos de seguridad, zonas, SOS 
 
 </div>
 
-## Qué cambia en v3.10.2
+## Qué cambia en v3.10.3
 
-- **Recuperación de sirenas y luces.** Si había una intrusión o SOS activo, Argus recupera el estado tras reiniciar y vuelve a solicitar el encendido de las salidas disponibles que quedaron apagadas. Las salidas que reconectan se revisan periódicamente.
-- **Los horarios respetan las alarmas activas.** El horario puede cambiar un modo normal o cancelar un armado pendiente. Una intrusión disparada y SOS requieren una acción explícita para terminar.
-- **Controles y accesibilidad.** Deslizador de desarmado y SOS con Liquid Glass, Motion y respaldo CSS. Los widgets conservan su distribución y el editor admite arrastre, redimensionado y teclado.
-- **Acceso y auditoría.** Los tokens nuevos tienen permisos explícitos y vencimiento. Los PIN de la alarma se verifican fuera del bucle principal de Home Assistant. El registro de auditoría incluye los metadatos en su comprobación de integridad.
-- **Laboratorio opcional.** Las reglas Rust se pueden probar con un wheel. Argus Guard ofrece un controlador separado con passkeys y un observador de solo lectura para HA. Ambos se documentan como experimentales.
+- **Entrada más estable.** El panel muestra la interfaz lista al terminar su configuración visual, sin esperar el historial ni la lista de usuarios de Home Assistant. Las respuestas tardías se descartan si el panel ya cambió o se cerró.
+- **Escudo sin parpadeo.** El emblema y el cristal animado tienen una vista visible desde el primer instante; el canvas aparece después de dibujar su primer fotograma y conserva la alternativa si WebGL no está disponible.
+- **Rebote fluido del perfil.** La apertura y el cierre mantienen su movimiento elástico con Motion, incluida la continuidad cuando se invierte el gesto.
+- **Selección de dispositivos más clara.** Sensores y sirenas muestran el nombre del dispositivo, agrupan entidades relacionadas y ocultan opciones no disponibles que no están seleccionadas.
 
-[Notas de v3.10.2](docs/RELEASE_NOTES_3.10.2.md) · [Cambios por versión](CHANGELOG.md)
+[Notas de v3.10.3](docs/RELEASE_NOTES_3.10.3.md) · [Cambios por versión](CHANGELOG.md)
+
+La entrega anterior, v3.10.2, añadió recuperación de sirenas y luces, reglas de alarma y horarios, controles Liquid Glass y Motion, y el laboratorio opcional de Rust y Argus Guard. [Notas de v3.10.2](docs/RELEASE_NOTES_3.10.2.md).
 
 ## Instalación
 

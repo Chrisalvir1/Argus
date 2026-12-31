@@ -72,6 +72,6 @@ export function SecurityShield(props: EmblemProps) {
   const fallback = <SecurityShieldFallback {...props} />;
   const animatedFallback = <SecurityShieldFallback {...props} depth />;
   return <span ref={anchor} style={{display: 'contents'}}>
-    {lightweight === null ? null : lightweight ? fallback : <Suspense fallback={null}><SecurityEmblem3D {...props} fallback={animatedFallback} /></Suspense>}
+    {lightweight === null ? fallback : lightweight ? fallback : <Suspense fallback={animatedFallback}><SecurityEmblem3D {...props} fallback={animatedFallback} /></Suspense>}
   </span>;
 }

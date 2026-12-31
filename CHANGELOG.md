@@ -1,3 +1,16 @@
+## [3.10.3] - 2026-12-31
+
+### Arranque y emblema
+
+- Muestra el panel después de cargar su configuración visual sin bloquearlo por la carga del historial o de usuarios de Home Assistant. Ignora respuestas asíncronas que llegan después de cambiar o cerrar el panel.
+- Evita el destello al iniciar el escudo: presenta el respaldo animado mientras se prepara WebGL y revela el canvas solo después de su primer fotograma válido.
+- Conserva el rebote elástico de apertura y cierre del perfil con Motion y la velocidad del movimiento al invertir la transición.
+
+### Sensores y sirenas
+
+- Prioriza el nombre del dispositivo al elegir sensores y sirenas, agrupa sus entidades y oculta las entidades no disponibles que no estén ya configuradas.
+- [Notas de versión](docs/RELEASE_NOTES_3.10.3.md) · [Notas de v3.10.2](docs/RELEASE_NOTES_3.10.2.md)
+
 ## [3.10.2] - 2026-12-31
 
 ### Alarma y disponibilidad
