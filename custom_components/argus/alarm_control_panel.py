@@ -15,7 +15,7 @@ from homeassistant.components.alarm_control_panel import (
 )
 from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import STATE_ON
+from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
@@ -168,6 +168,7 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
         self._panic_active = False
         self._active_panic_outputs: tuple[str, ...] = ()
         self._siren_lock = asyncio.Lock()
+        self._output_recovery_enabled = False
 
         # Tracking
         self._unsub_sensors = None
@@ -621,6 +622,7 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
         )
         restored_from_runtime = False
         runtime_value = runtime_state.get("state")
+        panic = runtime_state.get("panic")
         self._manual_hold = runtime_value == "disarmed" and runtime_state.get("manual_hold") is True
         saved = runtime_state.get("arming")
         if runtime_value == "arming" and isinstance(saved, dict):
@@ -690,7 +692,6 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
         if self._alarm_state == AlarmControlPanelState.TRIGGERED:
             mode = runtime_state.get("triggered_mode")
             self._triggered_mode = mode if mode in ("away", "home", "night") else None
-        panic = runtime_state.get("panic")
         if isinstance(panic, dict) and panic.get("active") is True:
             self._panic_active = True
             outputs = panic.get("outputs")
@@ -711,8 +712,7 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
                 entry_id=self._config_entry.entry_id,
             )
 
-        if self._alarm_state != AlarmControlPanelState.TRIGGERED:
-            await self._async_reconcile_state_schedule(runtime_state, recovering=True)
+        await self._async_reconcile_state_schedule(runtime_state, recovering=True)
         request = self._arm_request
         if request and request.get("recovered"):
             seconds = (datetime.fromisoformat(request["deadline"]) - datetime.now(timezone.utc)).total_seconds()
@@ -751,9 +751,11 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
             )
         )
 
+        self._output_recovery_enabled = True
         self._unsub_schedule = async_track_time_interval(
             self.hass, self._async_check_state_schedule, timedelta(seconds=30)
         )
+        await self._async_reconcile_alarm_outputs()
 
     def _latest_scheduled_transition(self):
         """Return the most recent enabled local schedule occurrence."""
@@ -794,14 +796,13 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
 
     async def _async_reconcile_state_schedule(self, runtime_state: dict, *, recovering=False) -> None:
         """Apply only a schedule transition newer than the committed state."""
+        if self._alarm_state == AlarmControlPanelState.TRIGGERED or getattr(self, "_panic_active", False):
+            return
+
         latest = self._latest_scheduled_transition()
         if not latest:
             return
         occurrence, state_value, schedule_id = latest
-
-        # SOS / manual panic requires explicit action — never disarm or change state via schedule
-        if getattr(self, "_panic_active", False):
-            return
 
         updated_at = runtime_state.get("updated_at")
         if updated_at:
@@ -818,9 +819,8 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
         except ValueError:
             return
 
-        # If currently TRIGGERED, PENDING, or ARMING, allow EXCLUSIVELY a scheduled transition to DISARMED
+        # A schedule may cancel a pending arm before the alarm has triggered.
         if self._alarm_state in (
-            AlarmControlPanelState.TRIGGERED,
             AlarmControlPanelState.PENDING,
             AlarmControlPanelState.ARMING,
         ):
@@ -862,6 +862,7 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
     def _async_check_state_schedule(self, _now=None) -> None:
         """Keep local schedules working even when internet/cloud services fail."""
         async def _check():
+            await self._async_reconcile_alarm_outputs()
             runtime = await async_get_alarm_runtime_state(
                 self.hass, self._config_entry.entry_id
             )
@@ -983,6 +984,7 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
 
 
     async def async_will_remove_from_hass(self) -> None:
+        self._output_recovery_enabled = False
         if self._unsub_sensors:
             self._unsub_sensors()
         if self._mqtt_unsub:
@@ -1477,6 +1479,36 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
             return [self._siren_entity]
         return []
 
+    def _required_alarm_outputs(self) -> tuple[str, ...]:
+        outputs = list(self._active_panic_outputs) if self._panic_active else []
+        if self._alarm_state == AlarmControlPanelState.TRIGGERED:
+            outputs.extend(self._get_siren_entities())
+        return tuple(dict.fromkeys(outputs))
+
+    async def _async_reconcile_alarm_outputs(self) -> None:
+        """Retry available outputs that still belong to a latched incident."""
+        if not self._output_recovery_enabled or not (
+            self._panic_active or self._alarm_state == AlarmControlPanelState.TRIGGERED
+        ):
+            return
+        async with self._siren_lock:
+            if not self._output_recovery_enabled:
+                return
+            flash_tasks = getattr(self, "_argus_flash_tasks", {})
+            retry = []
+            for entity_id in self._required_alarm_outputs():
+                flash_task = flash_tasks.get(entity_id)
+                if flash_task and not flash_task.done():
+                    continue
+                state = self.hass.states.get(entity_id)
+                if state and (state.state == STATE_OFF or (
+                    entity_id.startswith("alarm_control_panel.")
+                    and state.state in ARMED_STATES | {AlarmControlPanelState.DISARMED}
+                )):
+                    retry.append(entity_id)
+            if retry:
+                await self._async_dispatch_sirens(True, retry)
+
     async def _async_siren(self, activate: bool, outputs=None):
         """Activate or deactivate all configured siren entities.
 
@@ -1492,9 +1524,7 @@ class ArgusAlarmPanel(AlarmControlPanelEntity, RestoreEntity):
                 if self._alarm_state == AlarmControlPanelState.DISARMED:
                     sirens = list(dict.fromkeys([*sirens, *getattr(self, "_argus_light_restore", {}),
                                                  *getattr(self, "_argus_flash_tasks", {})]))
-                required = set(self._active_panic_outputs)
-                if self._alarm_state == AlarmControlPanelState.TRIGGERED:
-                    required.update(self._get_siren_entities())
+                required = set(self._required_alarm_outputs())
                 sirens = [entity for entity in sirens if entity not in required]
             await self._async_dispatch_sirens(activate, sirens)
 

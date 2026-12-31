@@ -1,11 +1,23 @@
-## [3.10.2] - En desarrollo
+## [3.10.2] - 2026-12-31
 
-- Limita la correlación de intrusiones a 60 segundos desde la primera señal. Un mismo sensor no aumenta la confianza al repetirse.
-- Aplica lectura de estado y 30 días por defecto a tokens nuevos. La lista de tokens deja de emitir credenciales.
-- Añade la lente opcional del control de desarmado y SOS con WebGL2 y Motion. El gesto se cancela si cambia el destino.
-- Incorpora reglas de alarma en Rust mediante un wheel opcional, con validación local en macOS y compilación manylinux.
-- Añade un controlador Guard con SQLite, acceso mTLS por rol, autorización por passkey, un observador para HA y un adaptador de E/S.
-- Recupera intrusión y SOS tras recargar, incorpora metadatos al registro verificable y mueve la comprobación del PIN de alarma fuera del bucle de HA. [Notas de la candidata](docs/RELEASE_NOTES_3.10.2.md).
+### Alarma y disponibilidad
+
+- Recupera intrusión, SOS y el modo asociado tras reiniciar. Restablece la salida de alarma que sigue siendo necesaria cuando el dispositivo está disponible y apagado.
+- Mantiene una intrusión disparada o SOS activo hasta una acción explícita. Los horarios siguen funcionando para los modos normales y para cancelar un armado que aún no ha terminado.
+- Correlaciona incidentes por área durante 60 segundos, cuenta una señal por sensor y limita la retención por instancia.
+- Verifica los PIN de armado, desarmado y detención de SOS fuera del bucle de Home Assistant. Serializa los intentos y descarta el resultado si cambia el estado o la configuración de credenciales.
+
+### Panel y API
+
+- Añade Motion en ventanas y menús y la lente Liquid Glass WebGL2 con alternativa CSS en los controles de desarmado y SOS. Mantiene los estados pendientes mientras se confirma la acción.
+- Caducan las sesiones nuevas a la hora. Los tokens nuevos tienen alcance de lectura de estado por defecto y 30 días de validez. Enumerar tokens deja de emitir credenciales.
+- Los eventos de auditoría nuevos incluyen sus metadatos en la comprobación de integridad.
+
+### Laboratorio
+
+- Añade reglas Rust opcionales mediante PyO3. El ZIP estándar de Home Assistant usa el motor Python.
+- Añade Argus Guard con SQLite, autorización por passkeys, roles mTLS, adaptador de E/S y observador de Home Assistant. La validación física de Guard sigue pendiente.
+- [Notas de versión](docs/RELEASE_NOTES_3.10.2.md) · [Configuración de laboratorio](docs/ARGUS_GUARD_LAB.md)
 
 ## [3.10.1] - 2026-12-31
 

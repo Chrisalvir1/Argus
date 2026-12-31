@@ -1,4 +1,5 @@
 """Exercise startup against the real HA entity with mocked I/O."""
+import asyncio
 from contextlib import ExitStack
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -12,10 +13,14 @@ State = alarm.AlarmControlPanelState
 
 
 class Restart(IsolatedAsyncioTestCase):
-    async def start(self, runtime, schedule=None):
+    async def start(self, runtime, schedule=None, outputs=None):
         panel = object.__new__(alarm.ArgusAlarmPanel)
         panel.hass = Mock(data={})
-        panel.hass.states = {}
+        panel.hass.states = dict(outputs or {})
+        panel._panic_active = False
+        panel._active_panic_outputs = ()
+        panel._siren_lock = asyncio.Lock()
+        panel._async_dispatch_sirens = AsyncMock()
         panel._config_entry = SimpleNamespace(entry_id="test")
         panel._arm_generation = 0
         panel._arm_request = None
@@ -36,7 +41,7 @@ class Restart(IsolatedAsyncioTestCase):
         panel._async_persist_stable_state = AsyncMock()
         panel._async_mqtt_publish = AsyncMock()
         panel.async_write_ha_state = Mock()
-        panel._get_siren_entities = lambda: []
+        panel._get_siren_entities = lambda: ["siren.shared", "siren.intrusion"]
         panel._arming_listener = panel._entry_listener = panel._trigger_listener = panel._confirmation_listener = None
         panel._confirmation_events = {}
         with ExitStack() as stack:
@@ -56,6 +61,40 @@ class Restart(IsolatedAsyncioTestCase):
         self.assertEqual(panel._triggered_mode, "night")
         self.assertTrue(panel._panic_active)
         self.assertEqual(panel._active_panic_outputs, ("siren.patio",))
+
+    async def test_restores_outputs_and_retries_when_they_are_available(self):
+        runtime = {
+            "state": "triggered",
+            "triggered_mode": "night",
+            "panic": {"active": True, "outputs": ["siren.shared", "siren.patio"]},
+        }
+        outputs = {f"siren.{name}": SimpleNamespace(state=state) for name, state in
+                   [("shared", "off"), ("patio", "unavailable"), ("intrusion", "on")]}
+        panel = await self.start(runtime, outputs=outputs)
+        panel._async_dispatch_sirens.assert_awaited_once_with(True, ["siren.shared"])
+        panel.hass.states["siren.shared"].state = "on"
+        panel.hass.states["siren.patio"].state = "off"
+        panel._async_dispatch_sirens.reset_mock()
+        await panel._async_reconcile_alarm_outputs()
+        panel._async_dispatch_sirens.assert_awaited_once_with(True, ["siren.patio"])
+
+        panel._panic_active = False
+        panel._async_dispatch_sirens.reset_mock()
+        await panel._async_reconcile_alarm_outputs()
+        panel._async_dispatch_sirens.assert_not_awaited()
+        panel.hass.states["siren.intrusion"].state = "off"
+        await panel._async_reconcile_alarm_outputs()
+        panel._async_dispatch_sirens.assert_awaited_once_with(True, ["siren.intrusion"])
+
+    async def test_disarm_schedule_cannot_clear_an_active_intrusion(self):
+        now = datetime.now(timezone.utc)
+        runtime = {"state": "triggered", "triggered_mode": "away"}
+        panel = await self.start(runtime, (now, "disarmed", "morning"))
+        self.assertEqual(panel._alarm_state, State.TRIGGERED)
+        await panel._async_reconcile_state_schedule(runtime)
+        self.assertEqual(panel._alarm_state, State.TRIGGERED)
+        panel._async_siren.assert_not_awaited()
+        panel._async_persist_stable_state.assert_not_awaited()
 
     async def test_wait_and_schedule(self):
         now = datetime.now(timezone.utc)

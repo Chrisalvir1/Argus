@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -92,6 +93,22 @@ jobs:
             argus.zip
             argus.zip.sha256
 
+      - name: Require validation of the tagged main commit
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          COMMIT="$(git rev-parse HEAD)"
+          for workflow in validate.yml core-compatibility.yml core-diagnostics.yml; do
+            result="$(gh run list --workflow "$workflow" --commit "$COMMIT" --branch main --event push \
+              --json conclusion --limit 1 --jq '.[0].conclusion // "pending"')"
+            if [[ "$result" != success ]]; then
+              echo "::error::No successful $workflow run on main for $COMMIT ($result)"
+              exit 1
+            fi
+          done
+
       - name: Publish GitHub release
         if: github.ref_type == 'tag'
         env:
@@ -105,6 +122,7 @@ jobs:
               exit 1
             fi
             gh release upload "$GITHUB_REF_NAME" argus.zip argus.zip.sha256 --clobber
+            gh release edit "$GITHUB_REF_NAME" --draft=false --latest
           elif [[ -f "$NOTES" ]]; then
             TITLE="$(sed -n '1s/^# //p' "$NOTES")"
             gh release create "$GITHUB_REF_NAME" argus.zip argus.zip.sha256 --title "$TITLE" --notes-file "$NOTES" --latest
